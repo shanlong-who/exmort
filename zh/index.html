@@ -28,7 +28,7 @@
 
     <a class="navbar-brand me-2" href="./">exmort</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">开发版 0.1.2.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="展开或收起导航">
@@ -116,20 +116,28 @@
 </div>
 </section><section class="em-install" aria-labelledby="run-in-r"><div>
 <h2 id="run-in-r">在 RStudio 中运行 exmort</h2>
-<p>首次使用时安装 CRAN 正式版。之后每次使用，只需在 RStudio 控制台加载 exmort 并运行 run_app()。</p>
+<p>首次使用时安装 GitHub 上的 0.2.0 正式版。之后可从 RStudio 控制台启动计算器。</p>
 <div class="em-links">
 <a href="https://cran.r-project.org/package=exmort" class="external-link">CRAN 软件包</a><a href="../reference/run_app.html">函数文档（英文）</a>
 </div>
 </div>
 <div class="em-code">
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"exmort"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"shanlong-who/exmort@v0.2.0"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/shanlong-who/exmort" class="external-link">exmort</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/run_app.html">run_app</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
+</section><section class="em-cause" aria-labelledby="public-data"><div>
+<p class="em-kicker">exmort 0.2.0 新功能</p>
+<h2 id="public-data">西太平洋区域数据与自定义年龄组</h2>
+</div>
+<div>
+<p>可选择 10 国默认数据和两国补充资料，查询 28 国的数据来源，并在拟合基线前合并相容的年龄组。</p>
+</div>
 </section><section class="em-cause" aria-labelledby="by-cause"><div>
-<p class="em-kicker">exmort 0.1.2 新功能</p>
+<p class="em-kicker">自 exmort 0.1.2 起提供</p>
 <h2 id="by-cause">按死因分析死亡人数</h2>
 </div>
 <div>

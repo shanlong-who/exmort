@@ -128,7 +128,7 @@ rerun possible.
 ``` r
 
 packageVersion("exmort")
-#> [1] '0.1.2.9000'
+#> [1] '0.2.0'
 ```
 
 ## Prepare your own workbook

@@ -238,7 +238,7 @@ whether the data are provisional and record their extraction date.
 ``` r
 
 packageVersion("exmort")
-#> [1] '0.1.2.9000'
+#> [1] '0.2.0'
 ```
 
 The **Methods** tab includes the methodology PDF shipped with the app.

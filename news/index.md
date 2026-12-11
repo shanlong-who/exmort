@@ -1,29 +1,29 @@
 # Changelog
 
-## exmort 0.1.2.9000
+## exmort 0.2.0
 
-- Add 10 default national monthly datasets, two supplementary series, a
-  28-country source catalogue, and the offline functions
+- Explore ten default national monthly mortality datasets and two
+  supplementary series for Indonesia and Niue. The source catalogue
+  covers 28 Western Pacific countries, including historical records for
+  the Cook Islands, Fiji, Samoa and Tonga. Use
   [`wpr_mortality_catalog()`](https://shanlong-who.github.io/exmort/reference/wpr_mortality_catalog.md)
   and
-  [`wpr_mortality_data()`](https://shanlong-who.github.io/exmort/reference/wpr_mortality_catalog.md).
-  Updated Japan data include official totals and deaths of unknown age.
+  [`wpr_mortality_data()`](https://shanlong-who.github.io/exmort/reference/wpr_mortality_catalog.md)
+  offline. The Japan series includes official totals and deaths of
+  unknown age.
 
-- Show major changes on the calculator overview in English and
-  Simplified Chinese.
+- Combine observed deaths across non-overlapping age bands before
+  fitting a baseline, using the model tab or
+  [`aggregate_age_groups()`](https://shanlong-who.github.io/exmort/reference/aggregate_age_groups.md).
+  Age shortcuts require complete coverage. Rates require a complete
+  population denominator.
 
-- Combine exact, non-overlapping age bands before fitting. The model tab
-  and
-  [`aggregate_age_groups()`](https://shanlong-who.github.io/exmort/reference/aggregate_age_groups.md)
-  check coverage and preserve missing denominators. Reported and
-  reconstructed all-ages series carry distinct labels.
+- Edit events, compare eight all-cause baseline models and inspect model
+  diagnostics and event plots. Download model AIC in Excel and export a
+  report in HTML, Word or PDF.
 
-- Synchronise the bundled application with the online calculator,
-  including the event editor, historical-average and trend model, model
-  diagnostics, and plots.
-
-- Export the report as HTML, Word, or PDF and download model AIC
-  diagnostics as an Excel workbook.
+- Find major changes by version on the calculator overview in English
+  and Simplified Chinese.
 
 ## exmort 0.1.2
 

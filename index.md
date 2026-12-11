@@ -60,21 +60,30 @@ table, a plot and a downloadable report.
 
 ## Run exmort in RStudio
 
-Install the CRAN release once. Then launch the calculator from the
-RStudio console whenever you need it.
+Install the 0.2.0 GitHub release once. Then launch the calculator from
+the RStudio console whenever you need it.
 
 [CRAN package](https://cran.r-project.org/package=exmort)[Function
 reference](https://shanlong-who.github.io/exmort/reference/run_app.md)
 
 ``` r
 
-install.packages("exmort")
+install.packages("remotes")
+remotes::install_github("shanlong-who/exmort@v0.2.0")
 
 library(exmort)
 run_app()
 ```
 
-New in exmort 0.1.2
+New in exmort 0.2.0
+
+## Western Pacific data and custom age groups
+
+Choose from ten default national datasets and two supplementary series,
+check sources for 28 countries and combine compatible age bands before
+fitting a baseline.
+
+Introduced in exmort 0.1.2
 
 ## Explore mortality by cause
 
