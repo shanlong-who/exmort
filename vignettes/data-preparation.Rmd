@@ -212,3 +212,57 @@ A missing value should trigger a review, rather than automatic replacement.
 Also compare each year with the expected number of months or ISO weeks.
 Continue with [Choosing models and interpreting excess mortality](models-and-interpretation.html)
 once the baseline and event data are ready.
+
+## Choose the age coverage
+
+In **2. Model**, select the sex strata and choose **Age analysis**.
+**Fit age groups separately** runs the existing model for each checked group.
+**Combine age groups** fits their combined count. Use the multi-select field
+or choose an exact age range. **Clear selection** starts a new selection.
+Review the listed components and the coverage message before running a model.
+The resulting age label follows the series into plots, tables and exports.
+
+The shortcut **70+** requires coverage from age 70 through an open upper band.
+A 65–74 group cannot be split, and 70–99 has a finite upper bound. If two
+different partitions cover the same range, select the intended components
+manually. A discontinuous selection retains its list of bands. Overlaps block
+the fit. Provide inclusive completed years in `AGE_LOWER` and `AGE_UPPER`
+for nonstandard labels in long-format workbooks. Use `Inf` for an open end.
+
+**Use reported all ages** selects a source total. To reconstruct all ages,
+use exact, disjoint components covering zero through the open upper band.
+Resolve nonzero or missing counts with unknown age first. The source total can
+differ from a reconstructed total, for example when it includes unknown ages.
+
+```{r}
+sample.counts <- data.frame(
+  YEAR = 2024, PERIOD = 1, WM_IDENTIFIER = "Month",
+  AGE_GROUP = c("70-74", "75+"), NO_DEATHS = c(40, 60),
+  POPULATION = c(8000, 9000)
+)
+exmort::aggregate_age_groups(sample.counts, c("70-74", "75+"))
+```
+
+The calculator sums each period within one sex and area. Import one comparable
+source, country, cause and frequency. Optional `SOURCE`, `DATA_SOURCE`,
+`SOURCE_ID`, `POPULATION_SOURCE` and `POPULATION_UNIT` must be consistent.
+Use actual persons for `POPULATION` in the long format. Missing components,
+duplicate records, missing deaths, internal time gaps or conflicting metadata
+block the combined run. Set the workbook's time range to the intended observed
+period. A missing population suppresses only that period's rate.
+
+The existing model fits the summed deaths using its own baseline and interval
+definition. Excess is observed minus expected. The P-score is 100 times excess
+divided by positive expected deaths. The crude period rate is 100,000 times
+excess divided by the summed population. It is unadjusted for age and applies
+to one month or week. Predictions retain model precision in combined mode.
+For all-cause period results the counterfactual count endpoints are transformed
+with observed deaths fixed, reversing their order. A nonpositive denominator
+leaves its percentage endpoint undefined. Cause-specific models retain their
+simulated expected-mean P-score bounds. Rates treat population as fixed.
+Event-level intervals retain each model's existing time-aggregation assumptions.
+
+Fitting each age group first and adding the predictions would answer a different
+question when trends or model links differ. Reporting an interval for that sum
+would require a joint predictive distribution across ages and time. This
+release implements the aggregate-first approach.

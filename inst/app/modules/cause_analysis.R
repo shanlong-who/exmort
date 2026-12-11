@@ -3,6 +3,7 @@ library(dplyr)
 library(mgcv)
 library(withr)
 
+source_module("modules/common_functions.R")
 is_cause_series <- function(data) {
   !is.null(data) && nrow(data) > 0L && any(data$CAUSE != "Total")
 }
@@ -108,7 +109,7 @@ fit_cause_pattern <- function(data, model, simulations = 1000L, seed = 1001L) {
   event_summary <- cause_summary(data, expected_draws, predictive_draws)
   overall_summary <- cause_summary(data, expected_draws, predictive_draws, overall = TRUE)
   data$time_year <- data$month_factor <- data$log_days <- NULL
-  attr(data, "aic") <- if (model == "nb") as.numeric(AIC(fit)) else NA_real_
+  if (model == "nb") attr(data, "count_aic") <- count_fit_aic(fit, baseline, "Negative binomial")
   attr(data, "summary_by_event") <- event_summary
   attr(data, "overall_summary") <- overall_summary
   data
@@ -120,8 +121,7 @@ run_cause_model <- function(data, model) {
   groups <- data |> group_by(AREA, SEX, AGE_GROUP) |> group_split()
   results <- lapply(groups, fit_cause_pattern, model = model)
   out <- bind_rows(results)
-  aic <- vapply(results, attr, numeric(1), "aic")
-  attr(out, "aic") <- if (all(is.finite(aic))) sum(aic) else NA_real_
+  if (model == "nb") attr(out, "count_aic") <- lapply(results, attr, "count_aic")
   attr(out, "summary_by_event") <- bind_rows(lapply(results, attr, "summary_by_event"))
   attr(out, "overall_summary") <- bind_rows(lapply(results, attr, "overall_summary"))
   out

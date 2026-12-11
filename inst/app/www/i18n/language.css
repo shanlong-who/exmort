@@ -5,12 +5,47 @@ html:not([lang="zh-CN"]) .em-chinese-only { display: none; }
 html[lang="zh-CN"] .em-label > [lang="zh-CN"] { display: inline; }
 
 #em-language-control {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: .5em;
-  font-size: 14px;
+  gap: 6px;
+  margin-left: auto;
+  padding: 4px 10px;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-radius: 9999px;
+  font-size: 12.5px;
 }
-.navbar-brand:has(#em-language-control) { padding-block: 8px; }
-#em-language-control label { margin: 0; font-weight: 500; }
-#em-language-control select { width: auto; min-width: 7em; height: 34px; }
-.em-report-language { display: block; margin: 0 0 .5em; color: #555; }
+
+#em-language-control label {
+  margin: 0;
+  font-weight: 600;
+  font-size: 12px;
+  color: #475569;
+  white-space: nowrap;
+}
+
+#em-language-control select {
+  width: auto !important;
+  min-width: 6.4em !important;
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 2px 6px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  color: #00205C !important;
+  cursor: pointer;
+}
+
+#em-language-control select:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.em-report-language {
+  display: block;
+  margin: 0 0 0.6em;
+  color: #64748B;
+}

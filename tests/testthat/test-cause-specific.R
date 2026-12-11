@@ -6,7 +6,7 @@ library(withr)
 
 cause_env <- app_module_env(c("data_process_module.R", "model_run_module.R",
   "plot_functions/plot_utils.R", "report_module.R", "plot_total_module.R",
-  "plot_event_module_new.R", "best_fit_module.R"))
+  "plot_event_module_new.R"))
 withr::local_dir(exmort_app_dir())
 local({
 test_that("both official workbooks preserve monthly counts and cause labels", {
@@ -19,8 +19,8 @@ test_that("both official workbooks preserve monthly counts and cause labels", {
   }
   aus <- read_mortality_sheet("XLSX/Australia_cause_monthly.xlsx", "National level")
   expect_equal(aus$NO_DEATHS[aus$CAUSE == "Ischaemic heart diseases" & aus$YEAR == 2015 & aus$PERIOD == 1], 1145)
-  expect_equal(aus$NO_DEATHS[aus$CAUSE == "Ischaemic heart diseases" & aus$YEAR == 2026 & aus$PERIOD == 5], 1012)
-  expect_equal(max(aus$PERIOD[aus$YEAR == 2026]), 5)
+  expect_equal(aus$NO_DEATHS[aus$CAUSE == "Ischaemic heart diseases" & aus$YEAR == 2026 & aus$PERIOD == 8], 1083)
+  expect_equal(max(aus$PERIOD[aus$YEAR == 2026]), 8)
   phl <- read_mortality_sheet("XLSX/Philippines_cause_monthly.xlsx", "National level")
   expect_equal(n_distinct(phl$CAUSE), 116)
   expect_equal(range(phl$YEAR), c(2019, 2024))
@@ -225,11 +225,10 @@ test_that("the production cause pipeline retains fractional expectations and eli
   shiny::testServer(report_module_server, args = list(rv = rv), {
     session$setInputs(selected_sex = "Total", selected_age_group = "Total",
       selected_models = "Historical Average", selected_event = "All", include_plots = FALSE)
-    params <- assemble_report_params()
-    expect_match(params$data_description, "Sparse cause")
-    expect_identical(params$source_note, "Verified source note")
-    expect_true(params$cause_mode)
-    report_generated(TRUE)
+    session$setInputs(include_summary = TRUE, include_tables = TRUE, generate_report = 1)
+    expect_true(report_generated())
+    expect_match(report_content(), "Sparse cause")
+    expect_match(report_content(), "Verified source note", fixed = TRUE)
     rv$total_prediction <- NULL
     session$flushReact()
     expect_false(report_generated())
@@ -241,8 +240,7 @@ test_that("the production cause pipeline retains fractional expectations and eli
     fitted <- model_results()
     expect_named(fitted, c("hist", "nb"))
     expect_true(is.finite(rv$model_aic$AIC[rv$model_aic$Model == "Negative Binomial Regression"]))
-    expect_identical(rv$best_model, NA_character_)
-    expect_false(any(rv$model_aic$Best))
+    expect_true(all(is.na(rv$model_aic[["Delta AIC"]])))
     expect_equal(rv$total_prediction$P_SCORE,
                  100 * rv$total_prediction$EXCESS_DEATHS / rv$total_prediction$EXP_DEATHS)
     expect_equal(rv$overall_summary$P_SCORE,
@@ -273,16 +271,19 @@ test_that("event and overall charts preserve cause P-score bounds", {
   })
 })
 
-test_that("all seven GitHub models and Best Fit still run on legacy all-cause data", {
+test_that("all eight models and comparable AIC run on legacy all-cause data", {
   data <- read_mortality_sheet("XLSX/Philippines_built_in_data.xlsx", "National level")
   events <- loadEventsData("XLSX/Philippines_built_in_data.xlsx", "events")
   data <- prepare_mortality_model_input(mergeEventsData(data, events))
   data <- data[data$SEX == "Total" & data$AGE_GROUP == "Total", ]
   expect_false(is_cause_series(data))
-  expect_equal(model_keys, c("arima", "hist", "nb", "quasipoisson", "zip", "gam", "karlinsky"))
+  model_keys <- c("hist", "his_tr", "nb", "quasipoisson", "zip", "arima", "gam", "karlinsky")
+  model_labels <- c("Historical Average", "Historical Average and Trend Model",
+    "Negative Binomial Regression", "Quasi-Poisson Model", "Zero Inflated Poisson Model",
+    "ARIMA/SARIMA Model", "GAM Spline Model", "Karlinsky-Kobak Model")
   rv <- shiny::reactiveValues(merged_data = data, merged_data_ext = data)
   shiny::testServer(model_run_module_server, args = list(rv = rv), {
-    session$setInputs(model_hist = TRUE, model_nb = TRUE, model_arima = TRUE,
+    session$setInputs(model_hist = TRUE, model_his_tr = TRUE, model_nb = TRUE, model_arima = TRUE,
       model_quasipoisson = TRUE, model_zip = TRUE, model_gam = TRUE, model_karlinsky = TRUE,
       sex = "Total", age_group = "Total", run = 1)
     # The legacy ZIP implementation warns when it uses its regular Poisson branch.
@@ -292,18 +293,15 @@ test_that("all seven GitHub models and Best Fit still run on legacy all-cause da
     expect_setequal(unique(rv$total_prediction$Model), model_labels)
     expect_true(is.finite(rv$model_aic$AIC[rv$model_aic$Model == "GAM Spline Model"]))
     expect_true(is.na(rv$model_aic$AIC[rv$model_aic$Model == "Karlinsky-Kobak Model"]))
-    expect_identical(rv$best_model, rv$model_aic$Model[which.min(rv$model_aic$AIC)])
-  })
-  shiny::testServer(best_fit_module_server, args = list(rv = rv), {
-    expect_match(output$best_banner$html, shiny::isolate(rv$best_model), fixed = TRUE)
+    expect_equal(sum(is.finite(rv$model_aic[["Delta AIC"]])), 3L)
+    expect_equal(min(rv$model_aic[["Delta AIC"]], na.rm = TRUE), 0)
   })
 })
 
 test_that("the packaged HTML report renders cause identity and interpretation", {
-  skip_if_not_installed("flextable")
-  skip_if_not(rmarkdown::pandoc_available())
   fitted <- run_cause_model(cause_test_data(), "hist")
   fitted$Model <- "Historical Average"
+  fitted$EXP_DEATHS[1] <- 0.000321
   overall <- attr(fitted, "overall_summary")
   overall$Model <- "Historical Average"
   events <- attr(fitted, "summary_by_event")
@@ -315,12 +313,10 @@ test_that("the packaged HTML report renders cause identity and interpretation", 
     session$setInputs(selected_sex = "Total", selected_age_group = "Total",
       selected_models = "Historical Average", selected_event = "All",
       include_summary = TRUE, include_tables = TRUE, include_plots = TRUE)
-    params <- assemble_report_params()
-    expect_true(all(file.exists(unlist(params[c("fig_acm", "fig_excess", "fig_pscore")]))))
-    # Check the actual report cell for a small, positive model estimate.
-    params$total_predictions$EXP_DEATHS[1] <- 0.000321
-    rendered <- render_report(html_format(), params)
-    html <- paste(readLines(rendered, warn = FALSE), collapse = "\n")
+    session$setInputs(generate_report = 1)
+    expect_true(report_generated())
+    html <- paste(readLines(report_file_path(), warn = FALSE), collapse = "
+")
     html <- gsub("[[:space:]]+", " ", html)
     expect_match(html, "Ischaemic heart diseases")
     expect_match(html, "Doctor-certified deaths only.", fixed = TRUE)

@@ -1,6 +1,6 @@
 Package: exmort
 Title: All-Cause and Excess Mortality Calculator
-Version: 0.1.2
+Version: 0.1.2.9000
 Authors@R: c(
     person("Shanlong", "Ding", email = "dings@who.int",
            role = c("aut", "cre")),
@@ -12,7 +12,8 @@ Description: An interactive 'shiny' application that estimates all-cause
     negative-binomial baselines. For all-cause mortality, users supply
     observed deaths and an event calendar (for example
     COVID-19 waves or typhoons); the app fits one or more statistical
-    baseline models (historical average, negative binomial regression,
+    baseline models (historical average, historical average and trend,
+    negative binomial regression,
     quasi-Poisson regression, zero-inflated Poisson regression, ARIMA
     (autoregressive integrated moving average) and SARIMA (seasonal ARIMA)
     models, GAM (generalized additive model) splines, and the model of
@@ -29,7 +30,6 @@ Imports:
     data.table,
     dplyr,
     DT,
-    flextable,
     forecast,
     ggplot2,
     ggrepel,
@@ -57,14 +57,15 @@ Imports:
     tibble,
     tidyr,
     withr,
+    xml2,
+    zip,
     zoo
 Suggests:
     DSIR,
-    officedown,
     testthat (>= 3.0.0),
     tinytex
 Config/testthat/edition: 3
-SystemRequirements: pandoc (>= 1.14) for report rendering; a LaTeX
+SystemRequirements: Pandoc (>= 1.14) and a XeLaTeX
     installation (for example TinyTeX) is required only for PDF reports.
 VignetteBuilder: knitr
 URL: https://github.com/shanlong-who/exmort,

@@ -17,6 +17,12 @@ outside the supplied events, estimates expected deaths across the observed
 series, and reports excess deaths, P-scores and confidence limits with tables,
 plots and downloadable reports.
 
+In **Model → Age analysis**, keep **Fit age groups separately** for individual
+results. Choose **Combine age groups** to fit one series for the selected
+bands. A shortcut such as **70+** appears when one exact partition exists.
+Choose **Use reported all ages** to fit the supplied total. See the
+[data preparation guide](vignettes/data-preparation.Rmd) for checks and an R example.
+
 Baseline models included:
 
 - Historical average
@@ -31,15 +37,24 @@ Documentation: <https://shanlong-who.github.io/exmort/>
 
 Version 0.1.2 also supports selecting one country and one
 cause of death from a monthly workbook. It includes official Australian
-(2015-May 2026) and Philippine (2019-2024) examples, a cause-specific template,
-and separate historical-average and negative-binomial baselines. The seven
-all-cause models and Best Fit remain available. See the
+(2015-August 2026) and Philippine (2019-2024) examples, a cause-specific template,
+and separate historical-average and negative-binomial baselines. The eight
+all-cause models and the AIC diagnostics are available in the Model tab. See the
 [cause-specific guide](https://github.com/shanlong-who/exmort/blob/main/inst/app/CAUSE_SPECIFIC.md) for use and data limitations.
 The Philippine example compares 2024 with pandemic-inclusive 2019-2023 history;
 it is not a pre-pandemic counterfactual. The guide reports the held-out
 prediction coverage for each country and model.
 
 ## Guides
+
+The built-in menu lists 10 national monthly datasets with pre-pandemic
+and pandemic observations. The supplementary collection includes Indonesia
+and Niue. The source directory covers all 28 Western Pacific countries.
+Use `wpr_mortality_catalog()` for availability, date basis and caveats, and
+`wpr_mortality_data("JPN")` to read the same national data in R. Consult the
+Sources sheet before fitting a model. Indonesia covers deaths registered
+during the year of occurrence. Niue starts in 2022. Historical coverage and
+sources for the Cook Islands, Fiji, Samoa and Tonga remain in the directory.
 
 | Guide | What you will learn |
 |---|---|
@@ -92,9 +107,8 @@ Use RStudio's Stop button or Escape in the console to stop the app.
 
 ## Optional features
 
-- **Word (.docx) reports** need the `officedown` package:
-  `install.packages("officedown")`.
-- **PDF reports** need a LaTeX installation, e.g.
+- **Word (.docx) reports** are available directly from the Report tab.
+- **PDF reports** need Pandoc and XeLaTeX, for example from
   `tinytex::install_tinytex()`.
 
 ## License

@@ -142,12 +142,13 @@ A good statistical fit cannot correct these issues by itself.
 
 ## The model menu
 
-The **Model** tab offers seven model families. Historical Average and
+The **Model** tab offers eight model families. Historical Average and
 Negative Binomial Regression are selected by default.
 
 | Model | Baseline representation | What to examine |
 |---|---|---|
 | Historical Average | Average deaths for comparable periods in the baseline | Whether the historical level remains plausible when mortality trends change |
+| Historical Average and Trend Model | Historical average with a linear time trend | Sensitivity to the fitted trend and the baseline period |
 | Negative Binomial Regression | A count model allowing overdispersion, with trend and seasonal terms | Trend extrapolation, baseline length and dispersion |
 | Quasi-Poisson Model | A Poisson mean model with an estimated dispersion factor | Mean structure and uncertainty; a proper likelihood AIC is unavailable |
 | Zero Inflated Poisson Model | Separate zero and count components | Whether excess zeros have a substantive explanation |
@@ -160,10 +161,11 @@ Check run messages and inspect each expected trajectory. Add models to
 answer a specific sensitivity question, rather than assuming that more
 models automatically make the estimate stronger.
 
-## Use the Best Fit tab carefully
+## Compare count models using AIC
 
-**Best Fit** displays AIC values when the app considers them comparable.
-Historical Average, Quasi-Poisson, ARIMA/SARIMA and Karlinsky-Kobak are
+The **Model** tab displays available AIC values and offers an Excel download.
+Historical Average, Historical Average and Trend, Quasi-Poisson,
+ARIMA/SARIMA and Karlinsky-Kobak are
 excluded from the count-model AIC comparison in the current code. Available
 count-model AIC values can include Negative Binomial, Zero Inflated Poisson
 and GAM results.

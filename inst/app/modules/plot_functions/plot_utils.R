@@ -1,17 +1,28 @@
 # plot_utils.R
-# Shared plotting helpers used by ggplot2 and plotly outputs.
+# WHO WPRO + Okabe-Ito Publication-Ready Plotting Utilities (ggplot2 & plotly)
 
-source_module("modules/interface_language.R")
+if (!exists("em_ui", mode = "function")) source_module("modules/interface_language.R")
 library(ggplot2)
 library(dplyr)
 library(RColorBrewer)
 library(plotly)
 
-# wpro_palette(), get_model_colors() and theme_wpro() are defined once in
-# modules/utils.R (sourced eagerly and globally in app.R) so every plot module
-# shares one colourblind-safe palette and theme. Referenced here at call time.
+# Unified WHO + Okabe-Ito colorblind-safe model palette
+get_model_colors <- function() {
+  return(c(
+    "Negative Binomial Regression" = "#0072B2",
+    "Historical Average" = "#D97706",
+    "Historical Average and Trend Model" = "#DC2626",
+    "Quasi-Poisson Model" = "#059669",
+    "Zero Inflated Poisson Model" = "#7C3AED",
+    "ARIMA/SARIMA Model" = "#0284C7",
+    "GAM Spline Model" = "#CC79A7",
+    "Karlinsky-Kobak Model" = "#56B4E9",
+    "BSTS Model" = "#EA580C",
+    "State Space Model" = "#4F46E5"
+  ))
+}
 
-# Pull a one-row-per-event table out of merged prediction data.
 extract_event_data <- function(data) {
   if ("event_index" %in% names(data) && "event_name" %in% names(data)) {
     event_data <- data %>%
@@ -20,12 +31,12 @@ extract_event_data <- function(data) {
       summarise(
         start_time = min(TimePoint, na.rm = TRUE),
         end_time = max(TimePoint, na.rm = TRUE),
-        .groups = 'drop'
+        .groups = "drop"
       )
 
     if (nrow(event_data) > 0) {
-      event_colors <- rep(RColorBrewer::brewer.pal(max(3, min(nrow(event_data), 12)), "Set3"),
-                          length.out = nrow(event_data))
+      pal <- c("#0EA5E9", "#F59E0B", "#10B981", "#8B5CF6", "#EC4899", "#6366F1")
+      event_colors <- rep(pal, length.out = nrow(event_data))
       names(event_colors) <- unique(event_data$event_name)
       attr(event_data, "event_colors") <- event_colors
     }
@@ -35,43 +46,35 @@ extract_event_data <- function(data) {
   return(NULL)
 }
 
-# Format time-axis labels. For weekly data, pair the ISO week with the ISO
-# YEAR (lubridate::isoyear), not the calendar year: near a year boundary the
-# calendar year and ISO week belong to different years (e.g. 2024-12-30 is ISO
-# 2025-W01), so format(d, "%Y") mislabelled those ticks.
 format_time_labels <- function(dates, data) {
   max_period <- max(data$PERIOD, na.rm = TRUE)
   if (max_period > 12) {
     sapply(dates, function(d) {
-      sprintf("%d-W%02d", lubridate::isoyear(d), lubridate::isoweek(d))
+      year <- format(d, "%Y")
+      week <- lubridate::isoweek(d)
+      sprintf("%s-W%02d", year, week)
     })
   } else {
     format(dates, "%Y-%m")
   }
 }
 
-# 通用绘图函数：生成 ACM、ED 或 EP 图表
 create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line", "EP_bar", "EP_line"),
-                                 selected_sex, selected_age_group, for_plotly = FALSE) {
+                                  selected_sex, selected_age_group, for_plotly = FALSE) {
   plot_type <- match.arg(plot_type)
   if (is.null(data) || nrow(data) == 0) {
     if (for_plotly) {
       return(plot_ly() %>%
-               add_annotations(text = em_tr("No data available for selected filters."), x = 0.5, y = 0.5, showarrow = FALSE))
+        add_annotations(text = em_tr("No data available for selected filters."), x = 0.5, y = 0.5, showarrow = FALSE))
     } else {
       return(ggplot() +
-               annotate("text", x = 0.5, y = 0.5, label = em_tr("No data available for selected filters.")) +
-               theme_void())
+        annotate("text", x = 0.5, y = 0.5, label = em_tr("No data available for selected filters.")) +
+        theme_void())
     }
   }
 
-  # 数据预处理
-  # Keep zero-death periods: for small populations (e.g. Pacific island areas)
-  # a week/month with zero recorded deaths is real data, not missingness.
-  # The old `NO_DEATHS > 0` silently dropped those periods from every plot.
-  # Only genuine NA counts are excluded (they cannot be plotted anyway).
   data <- data %>%
-    filter(!is.na(NO_DEATHS), if (plot_type %in% c("EP_bar", "EP_line")) is.finite(EXP_DEATHS) & EXP_DEATHS > 0 else TRUE) %>%
+    filter(!is.na(NO_DEATHS), if (plot_type %in% c("EP_bar", "EP_line")) EXP_DEATHS > 1e-6 else TRUE) %>%
     mutate(
       EXCESS_DEATHS = NO_DEATHS - EXP_DEATHS,
       P_SCORE = if (plot_type %in% c("EP_bar", "EP_line")) (EXCESS_DEATHS / EXP_DEATHS) * 100 else NA_real_
@@ -80,15 +83,14 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
   if (nrow(data) == 0) {
     if (for_plotly) {
       return(plot_ly() %>%
-               add_annotations(text = em_tr("No data with reported deaths available."), x = 0.5, y = 0.5, showarrow = FALSE))
+        add_annotations(text = em_tr("No data with reported deaths available."), x = 0.5, y = 0.5, showarrow = FALSE))
     } else {
       return(ggplot() +
-               annotate("text", x = 0.5, y = 0.5, label = em_tr("No data with reported deaths available.")) +
-               theme_void())
+        annotate("text", x = 0.5, y = 0.5, label = em_tr("No data with reported deaths available.")) +
+        theme_void())
     }
   }
 
-  # 计算置信区间（保持不变）
   has_ci <- "LOWER_LIMIT" %in% names(data) && "UPPER_LIMIT" %in% names(data)
   if (has_ci) {
     data <- data %>%
@@ -104,7 +106,6 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
       )
   }
 
-  # 计算 y 轴范围（保持不变）
   if (plot_type == "ACM") {
     y_min <- min(data$NO_DEATHS, data$EXP_DEATHS, na.rm = TRUE)
     y_max <- max(data$NO_DEATHS, data$EXP_DEATHS, na.rm = TRUE)
@@ -112,69 +113,70 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
       y_min <- min(y_min, min(data$LOWER_LIMIT, na.rm = TRUE))
       y_max <- max(y_max, max(data$UPPER_LIMIT, na.rm = TRUE))
     }
-    y_range <- y_max - y_min
-    y_min <- y_min - 0.1 * y_range
-    y_max <- y_max + 0.1 * y_range
+    y_range <- max(y_max - y_min, 1)
+    y_min <- max(0, y_min - 0.08 * y_range)
+    y_max <- y_max + 0.12 * y_range
   } else if (plot_type %in% c("ED_bar", "ED_line")) {
-    y_min <- min(data$EXCESS_DEATHS, na.rm = TRUE)
-    y_max <- max(data$EXCESS_DEATHS, na.rm = TRUE)
+    y_min <- min(data$EXCESS_DEATHS, 0, na.rm = TRUE)
+    y_max <- max(data$EXCESS_DEATHS, 0, na.rm = TRUE)
     if (has_ci) {
       y_min <- min(y_min, min(data$EXCESS_LOWER, na.rm = TRUE))
       y_max <- max(y_max, max(data$EXCESS_UPPER, na.rm = TRUE))
     }
-    y_min <- min(y_min, 0)
-    y_max <- max(y_max, 0)
-    y_min <- y_min * 1.1
-    y_max <- y_max * 1.1
+    y_min <- y_min * 1.12
+    y_max <- y_max * 1.14
   } else if (plot_type %in% c("EP_bar", "EP_line")) {
-    y_min <- min(data$P_SCORE, na.rm = TRUE)
-    y_max <- max(data$P_SCORE, na.rm = TRUE)
+    y_min <- min(data$P_SCORE, 0, na.rm = TRUE)
+    y_max <- max(data$P_SCORE, 0, na.rm = TRUE)
     if (has_ci) {
       y_min <- min(y_min, min(data$P_SCORE_LOWER, na.rm = TRUE))
       y_max <- max(y_max, max(data$P_SCORE_UPPER, na.rm = TRUE))
     }
-    y_min <- min(y_min, 0)
-    y_max <- max(y_max, 0)
-    y_min <- y_min * 1.1
-    y_max <- y_max * 1.1
+    y_min <- y_min * 1.12
+    y_max <- y_max * 1.14
   }
 
-  # 提取事件数据（保持不变）
   event_data <- extract_event_data(data)
   event_colors <- if (!is.null(event_data)) attr(event_data, "event_colors") else NULL
 
-  # 时间轴刻度（保持不变）
   date_range <- range(data$TimePoint, na.rm = TRUE)
-  time_breaks <- seq(date_range[1], date_range[2], by = "3 months")
+  time_breaks <- if (date_range[1] < date_range[2]) seq(date_range[1], date_range[2], by = "3 months") else date_range[1]
 
-  # 标题和副标题（保持不变）
   cause_mode <- "CAUSE" %in% names(data) && any(data$CAUSE != "Total")
   title <- switch(plot_type,
-                  ACM = if (cause_mode) "Deaths: Recorded vs. Expected" else "All Cause Mortality: Recorded vs. Expected",
-                  ED_bar = em_tr("Excess Deaths"),
-                  ED_line = "Excess Deaths (Line Plot)",
-                  EP_bar = "P-Score of Excess Deaths (%)",
-                  EP_line = "P-Score (Line Plot)")
+    ACM = if (cause_mode) "Deaths: Recorded vs. Expected" else "All Cause Mortality: Recorded vs. Expected",
+    ED_bar = em_tr("Excess Deaths"),
+    ED_line = "Excess Deaths (Line Plot)",
+    EP_bar = "P-Score of Excess Deaths (%)",
+    EP_line = "P-Score (Line Plot)"
+  )
   title <- em_tr(title)
   subtitle <- paste(em_tr("Sex:"), em_stratum(selected_sex), em_tr("| Age Group:"), em_stratum(selected_age_group))
-  if (cause_mode) subtitle <- paste(data$COUNTRY[1], data$CAUSE[1], subtitle, sep = " | ")
+  if (cause_mode) {
+    subtitle <- paste(
+      paste(unique(data$COUNTRY), collapse = ", "),
+      paste(unique(data$CAUSE), collapse = ", "),
+      subtitle,
+      sep = " | "
+    )
+  }
   interval_label <- if (cause_mode && !plot_type %in% c("EP_bar", "EP_line")) "95% prediction interval" else "95% CI"
   interval_label <- em_tr(interval_label)
   ci_caption <- if (has_ci) sprintf(em_tr("Note: Intervals show %s."), interval_label) else NULL
 
-  # 模型颜色（保持不变）
   model_colors <- get_model_colors()
 
   if (for_plotly) {
-    # 创建 plotly 图表
     p <- plot_ly()
 
-    # 添加数据图层
     if (plot_type == "ACM") {
-      # 为 Recorded 数据添加悬停信息
       recorded_data <- data %>%
-        mutate(hover_text = paste(em_tr("Time:"), format(TimePoint, "%Y-%m-%d"),
-                                  em_tr("<br>Recorded Deaths:"), round(NO_DEATHS)))
+        distinct(TimePoint, NO_DEATHS) %>%
+        arrange(TimePoint) %>%
+        mutate(hover_text = paste(
+          em_tr("Time:"), format(TimePoint, "%Y-%m-%d"),
+          em_tr("<br>Recorded Deaths:"), format(round(NO_DEATHS), big.mark = ",")
+        ))
       p <- p %>%
         add_trace(
           data = recorded_data,
@@ -183,42 +185,36 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
           name = em_tr("Recorded"),
           type = "scatter",
           mode = "lines",
-          line = list(color = "black", width = 2),
+          line = list(color = "#0F172A", width = 2.3),
           hoverinfo = "text",
           text = ~hover_text
         )
 
-      # 为每个模型添加数据和置信区间
       for (model_name in unique(data$Model)) {
         model_data <- data %>%
           filter(Model == model_name) %>%
           mutate(hover_text = if (has_ci) {
-            paste0(em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
-                  em_tr("<br>Model: "), em_tr(Model),
-                  em_tr("<br>Expected Deaths: "), round(EXP_DEATHS, 2),
-                  "<br>", interval_label, ": ", round(LOWER_LIMIT), ", ", round(UPPER_LIMIT))
+            paste0(
+              em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
+              em_tr("<br>Model: "), em_tr(Model),
+              em_tr("<br>Expected Deaths: "), format(round(EXP_DEATHS, 2), big.mark = ","),
+              "<br>", interval_label, ": ", format(round(LOWER_LIMIT, 2), big.mark = ","), " – ", format(round(UPPER_LIMIT, 2), big.mark = ",")
+            )
           } else {
-            paste0(em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
-                  em_tr("<br>Model: "), em_tr(Model),
-                  em_tr("<br>Expected Deaths: "), round(EXP_DEATHS, 2))
+            paste0(
+              em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
+              em_tr("<br>Model: "), em_tr(Model),
+              em_tr("<br>Expected Deaths: "), format(round(EXP_DEATHS, 2), big.mark = ",")
+            )
           })
-        line_color <- model_colors[model_name] %||% "#999999"
+        line_color <- model_colors[model_name] %||% "#64748B"
         line_dash <- switch(model_name,
-                            "Historical Average" = "dash",
-                            "Historical Average and Trend Model" = "dotdash",
-                            "dot")
-        p <- p %>%
-          add_trace(
-            data = model_data,
-            x = ~TimePoint,
-            y = ~EXP_DEATHS,
-            name = paste(em_tr(model_name), em_tr("Expected")),
-            type = "scatter",
-            mode = "lines",
-            line = list(color = line_color, width = 1.5, dash = line_dash),
-            hoverinfo = "text",
-            text = ~hover_text
-          )
+          "Historical Average" = "dash",
+          "Historical Average and Trend Model" = "dot",
+          "GAM Spline Model" = "longdash",
+          "Karlinsky-Kobak Model" = "dashdot",
+          "solid"
+        )
         if (has_ci) {
           p <- p %>%
             add_ribbons(
@@ -228,41 +224,57 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
               ymax = ~UPPER_LIMIT,
               name = paste(em_tr(model_name), interval_label),
               line = list(color = "transparent"),
-              fillcolor = adjustcolor(line_color, alpha.f = 0.2),
+              fillcolor = adjustcolor(line_color, alpha.f = 0.16),
               showlegend = FALSE,
               hoverinfo = "none"
             )
         }
+        p <- p %>%
+          add_trace(
+            data = model_data,
+            x = ~TimePoint,
+            y = ~EXP_DEATHS,
+            name = paste(em_tr(model_name), em_tr("Expected")),
+            type = "scatter",
+            mode = "lines",
+            line = list(color = line_color, width = 2, dash = line_dash),
+            hoverinfo = "text",
+            text = ~hover_text
+          )
       }
     } else if (plot_type %in% c("ED_bar", "EP_bar")) {
       for (model_name in unique(data$Model)) {
         model_data <- data %>%
           filter(Model == model_name) %>%
           mutate(hover_text = if (has_ci) {
-            paste0(em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
-                  em_tr("<br>Model: "), em_tr(Model),
-                  "<br>", if (plot_type == "ED_bar") em_tr("Excess Deaths: ") else em_tr("P-Score: "),
-                  round(if (plot_type == "ED_bar") EXCESS_DEATHS else P_SCORE, 2),
-                  if (plot_type == "EP_bar") "%" else "",
-                  "<br>", interval_label, ": ",
-                  round(if (plot_type == "ED_bar") EXCESS_LOWER else P_SCORE_LOWER, 2), ", ",
-                  round(if (plot_type == "ED_bar") EXCESS_UPPER else P_SCORE_UPPER, 2),
-                  if (plot_type == "EP_bar") "%" else "")
+            paste0(
+              em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
+              em_tr("<br>Model: "), em_tr(Model),
+              "<br>", if (plot_type == "ED_bar") em_tr("Excess Deaths: ") else em_tr("P-Score: "),
+              round(if (plot_type == "ED_bar") EXCESS_DEATHS else P_SCORE, 2),
+              if (plot_type == "EP_bar") "%" else "",
+              "<br>", interval_label, ": ",
+              round(if (plot_type == "ED_bar") EXCESS_LOWER else P_SCORE_LOWER, 2), " – ",
+              round(if (plot_type == "ED_bar") EXCESS_UPPER else P_SCORE_UPPER, 2),
+              if (plot_type == "EP_bar") "%" else ""
+            )
           } else {
-            paste0(em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
-                  em_tr("<br>Model: "), em_tr(Model),
-                  "<br>", if (plot_type == "ED_bar") em_tr("Excess Deaths: ") else em_tr("P-Score: "),
-                  round(if (plot_type == "ED_bar") EXCESS_DEATHS else P_SCORE, 2),
-                  if (plot_type == "EP_bar") "%" else "")
+            paste0(
+              em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
+              em_tr("<br>Model: "), em_tr(Model),
+              "<br>", if (plot_type == "ED_bar") em_tr("Excess Deaths: ") else em_tr("P-Score: "),
+              round(if (plot_type == "ED_bar") EXCESS_DEATHS else P_SCORE, 2),
+              if (plot_type == "EP_bar") "%" else ""
+            )
           })
-        bar_color <- model_colors[model_name] %||% "rgba(150, 150, 150, 0.7)"
+        bar_color <- model_colors[model_name] %||% "#64748B"
         p <- p %>%
           add_bars(
             data = model_data,
             x = ~TimePoint,
             y = if (plot_type == "ED_bar") ~EXCESS_DEATHS else ~P_SCORE,
             name = em_tr(model_name),
-            marker = list(color = bar_color),
+            marker = list(color = adjustcolor(bar_color, alpha.f = 0.85)),
             hoverinfo = "text",
             text = ~hover_text,
             error_y = if (has_ci) {
@@ -270,13 +282,11 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
                 type = "data",
                 array = model_data[[if (plot_type == "ED_bar") "EXCESS_UPPER" else "P_SCORE_UPPER"]] - model_data[[if (plot_type == "ED_bar") "EXCESS_DEATHS" else "P_SCORE"]],
                 arrayminus = model_data[[if (plot_type == "ED_bar") "EXCESS_DEATHS" else "P_SCORE"]] - model_data[[if (plot_type == "ED_bar") "EXCESS_LOWER" else "P_SCORE_LOWER"]],
-                color = "gray40",
-                thickness = 0.5,
+                color = "#475569",
+                thickness = 1,
                 width = 3
               )
-            } else {
-              NULL
-            }
+            } else NULL
           )
       }
       p <- p %>%
@@ -285,7 +295,7 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
           y = c(0, 0),
           type = "scatter",
           mode = "lines",
-          line = list(color = "black", dash = "dot", width = 1),
+          line = list(color = "#334155", dash = "dash", width = 1.2),
           showlegend = FALSE,
           hoverinfo = "none"
         )
@@ -294,39 +304,34 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
         model_data <- data %>%
           filter(Model == model_name) %>%
           mutate(hover_text = if (has_ci) {
-            paste0(em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
-                  em_tr("<br>Model: "), em_tr(Model),
-                  "<br>", if (plot_type == "ED_line") em_tr("Excess Deaths: ") else em_tr("P-Score: "),
-                  round(if (plot_type == "ED_line") EXCESS_DEATHS else P_SCORE, 2),
-                  if (plot_type == "EP_line") "%" else "",
-                  "<br>", interval_label, ": ",
-                  round(if (plot_type == "ED_line") EXCESS_LOWER else P_SCORE_LOWER, 2), ", ",
-                  round(if (plot_type == "ED_line") EXCESS_UPPER else P_SCORE_UPPER, 2),
-                  if (plot_type == "EP_line") "%" else "")
+            paste0(
+              em_tr("Time: "), format(TimePoint, "%Y-%m-%d"),
+              em_tr("<br>Model: "), em_tr(Model),
+              "<br>", if (plot_type == "ED_line") em_tr("Excess Deaths: ") else em_tr("P-Score: "),
+              round(if (plot_type == "ED_line") EXCESS_DEATHS else P_SCORE, 2),
+              if (plot_type == "EP_line") "%" else "",
+              "<br>", interval_label, ": ",
+              round(if (plot_type == "ED_line") EXCESS_LOWER else P_SCORE_LOWER, 2), " – ",
+              round(if (plot_type == "ED_line") EXCESS_UPPER else P_SCORE_UPPER, 2),
+              if (plot_type == "EP_line") "%" else ""
+            )
           } else {
-            paste(em_tr("Time:"), format(TimePoint, "%Y-%m-%d"),
-                  em_tr("<br>Model:"), em_tr(Model),
-                  "<br>", if (plot_type == "ED_line") em_tr("Excess Deaths:") else em_tr("P-Score:"),
-                  round(if (plot_type == "ED_line") EXCESS_DEATHS else P_SCORE, 2),
-                  if (plot_type == "EP_line") "%" else "")
+            paste(
+              em_tr("Time:"), format(TimePoint, "%Y-%m-%d"),
+              em_tr("<br>Model:"), em_tr(Model),
+              "<br>", if (plot_type == "ED_line") em_tr("Excess Deaths:") else em_tr("P-Score:"),
+              round(if (plot_type == "ED_line") EXCESS_DEATHS else P_SCORE, 2),
+              if (plot_type == "EP_line") "%" else ""
+            )
           })
-        line_color <- model_colors[model_name] %||% "#999999"
+        line_color <- model_colors[model_name] %||% "#64748B"
         line_dash <- switch(model_name,
-                            "Historical Average" = "dash",
-                            "Historical Average and Trend Model" = "dotdash",
-                            "dot")
-        p <- p %>%
-          add_trace(
-            data = model_data,
-            x = ~TimePoint,
-            y = if (plot_type == "ED_line") ~EXCESS_DEATHS else ~P_SCORE,
-            name = em_tr(model_name),
-            type = "scatter",
-            mode = "lines",
-            line = list(color = line_color, width = 2, dash = line_dash),
-            hoverinfo = "text",
-            text = ~hover_text
-          )
+          "Historical Average" = "dash",
+          "Historical Average and Trend Model" = "dot",
+          "GAM Spline Model" = "longdash",
+          "Karlinsky-Kobak Model" = "dashdot",
+          "solid"
+        )
         if (has_ci) {
           p <- p %>%
             add_ribbons(
@@ -336,11 +341,23 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
               ymax = if (plot_type == "ED_line") ~EXCESS_UPPER else ~P_SCORE_UPPER,
               name = paste(em_tr(model_name), interval_label),
               line = list(color = "transparent"),
-              fillcolor = adjustcolor(line_color, alpha.f = 0.2),
+              fillcolor = adjustcolor(line_color, alpha.f = 0.16),
               showlegend = FALSE,
               hoverinfo = "none"
             )
         }
+        p <- p %>%
+          add_trace(
+            data = model_data,
+            x = ~TimePoint,
+            y = if (plot_type == "ED_line") ~EXCESS_DEATHS else ~P_SCORE,
+            name = em_tr(model_name),
+            type = "scatter",
+            mode = "lines",
+            line = list(color = line_color, width = 2.1, dash = line_dash),
+            hoverinfo = "text",
+            text = ~hover_text
+          )
       }
       p <- p %>%
         add_trace(
@@ -348,17 +365,16 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
           y = c(0, 0),
           type = "scatter",
           mode = "lines",
-          line = list(color = "black", dash = "dot", width = 1),
+          line = list(color = "#334155", dash = "dash", width = 1.2),
           showlegend = FALSE,
           hoverinfo = "none"
         )
     }
 
-    # 添加事件矩形作为背景（使用 shapes，保持不变）
     shapes <- list()
     annotations <- list()
     if (!is.null(event_data) && nrow(event_data) > 0) {
-      for (i in 1:nrow(event_data)) {
+      for (i in seq_len(nrow(event_data))) {
         color_index <- ((i - 1) %% length(event_colors)) + 1
         shapes[[i]] <- list(
           type = "rect",
@@ -368,94 +384,66 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
           y1 = y_max,
           fillcolor = event_colors[color_index],
           opacity = 0.08,
-          line = list(color = "transparent"),
+          line = list(color = event_colors[color_index], width = 0.5, dash = "dot"),
           layer = "below",
           editable = FALSE
         )
         annotations[[i]] <- list(
           x = date_midpoint(event_data$start_time[i], event_data$end_time[i]),
-          y = y_max * 0.95,
-          text = event_data$event_name[i],
+          y = y_max * 0.96,
+          text = paste0("<b>", htmltools::htmlEscape(event_data$event_name[i]), "</b>"),
           showarrow = FALSE,
-          font = list(color = "darkred", size = 10),
+          font = list(color = "#00205C", size = 11),
+          bgcolor = "rgba(255,255,255,0.8)",
+          borderpad = 3,
           xref = "x",
           yref = "y"
         )
       }
     }
 
-    # 设置布局
     p <- p %>%
       layout(
-        font = list(family = "Source Sans Pro, Segoe UI, Arial, sans-serif", color = "#333333"),
-        plot_bgcolor = "white",
-        paper_bgcolor = "white",
-        hoverlabel = list(font = list(family = "Source Sans Pro, Segoe UI, Arial, sans-serif")),
-        title = list(text = paste0(title, "<br><sup>", subtitle, "</sup>"), font = list(size = 16)),
+        title = list(
+          text = paste0("<b>", title, "</b><br><span style='font-size:12.5px;color:#64748B;'>", htmltools::htmlEscape(subtitle), "</span>"),
+          font = list(size = 15, color = "#00205C"),
+          x = 0.01
+        ),
+        paper_bgcolor = "#FFFFFF",
+        plot_bgcolor = "#FFFFFF",
+        margin = list(t = 68, b = 75, l = 65, r = 24),
         xaxis = list(
           title = em_tr("Time"),
-          tickangle = 45,
+          tickangle = 35,
           tickvals = time_breaks,
-          ticktext = format_time_labels(time_breaks, data)
+          ticktext = format_time_labels(time_breaks, data),
+          gridcolor = "#F1F5F9",
+          linecolor = "#CBD5E1"
         ),
         yaxis = list(
           title = switch(plot_type,
-                         ACM = em_tr("Number of Deaths"),
-                         ED_bar = em_tr("Excess Deaths"),
-                         ED_line = em_tr("Excess Deaths"),
-                         EP_bar = em_tr("P-Score (%)"),
-                         EP_line = em_tr("P-Score (%)")),
-          range = c(y_min, y_max)
+            ACM = em_tr("Number of Deaths"),
+            ED_bar = em_tr("Excess Deaths"),
+            ED_line = em_tr("Excess Deaths"),
+            EP_bar = em_tr("P-Score (%)"),
+            EP_line = em_tr("P-Score (%)")
+          ),
+          range = c(y_min, y_max),
+          gridcolor = "#F1F5F9",
+          zerolinecolor = "#CBD5E1"
         ),
         shapes = shapes,
         annotations = annotations,
         barmode = if (plot_type %in% c("ED_bar", "EP_bar")) "group" else NULL,
-        legend = list(orientation = "h", y = -0.2),
+        legend = list(orientation = "h", y = -0.22, x = 0),
         hovermode = "x unified"
       )
 
     return(p)
   } else {
-    # 创建 ggplot2 图表（保持不变）
+    # Publication-ready ggplot2 rendering (PDF exports & static reports)
     p <- ggplot(data, aes(x = TimePoint))
 
-    if (plot_type == "ACM") {
-      p <- p +
-        geom_line(aes(y = NO_DEATHS, color = "Recorded"), linewidth = 1) +
-        geom_line(aes(y = EXP_DEATHS, color = Model, linetype = Model), linewidth = 0.8)
-      if (has_ci) {
-        p <- p +
-          geom_ribbon(aes(ymin = LOWER_LIMIT, ymax = UPPER_LIMIT, fill = Model), alpha = 0.2)
-      }
-    } else if (plot_type %in% c("ED_bar", "EP_bar")) {
-      # Scale bar width to the data's period spacing (~7 days weekly, ~30 monthly)
-      # instead of a hard-coded 30, which overlapped/mis-sized weekly bars.
-      period_days <- as.numeric(stats::median(diff(sort(unique(data$TimePoint)))))
-      if (!is.finite(period_days) || period_days <= 0) period_days <- 30
-      bar_w <- period_days * 0.8
-      p <- p +
-        geom_col(aes(y = if (plot_type == "ED_bar") EXCESS_DEATHS else P_SCORE, fill = Model),
-                 position = position_dodge(width = bar_w), width = bar_w, alpha = 0.7)
-      if (has_ci) {
-        p <- p +
-          geom_errorbar(aes(ymin = if (plot_type == "ED_bar") EXCESS_LOWER else P_SCORE_LOWER,
-                            ymax = if (plot_type == "ED_bar") EXCESS_UPPER else P_SCORE_UPPER),
-                        position = position_dodge(width = bar_w), width = bar_w * 0.3, color = "gray40")
-      }
-      p <- p + geom_hline(yintercept = 0, linetype = "dashed", color = "black")
-    } else if (plot_type %in% c("ED_line", "EP_line")) {
-      p <- p +
-        geom_line(aes(y = if (plot_type == "ED_line") EXCESS_DEATHS else P_SCORE, color = Model, linetype = Model), linewidth = 1)
-      if (has_ci) {
-        p <- p +
-          geom_ribbon(aes(ymin = if (plot_type == "ED_line") EXCESS_LOWER else P_SCORE_LOWER,
-                          ymax = if (plot_type == "ED_line") EXCESS_UPPER else P_SCORE_UPPER,
-                          fill = Model), alpha = 0.2, color = NA)
-      }
-      p <- p + geom_hline(yintercept = 0, linetype = "dashed", color = "black")
-    }
-
-    # 添加事件矩形和标签
     if (!is.null(event_data) && nrow(event_data) > 0) {
       p <- p +
         geom_rect(
@@ -467,59 +455,123 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
         geom_text(
           data = event_data,
           aes(x = start_time + (end_time - start_time) / 2, y = y_max * 0.95, label = event_name),
-          hjust = 0.5, vjust = -0.5, size = 3, color = "darkred"
-        ) +
-        scale_fill_brewer(name = em_tr("Events"), palette = "Set3")
+          hjust = 0.5, vjust = -0.3, size = 3.2, fontface = "bold", color = "#00205C",
+          inherit.aes = FALSE
+        )
     }
 
-    # 添加轴和主题
+    if (plot_type == "ACM") {
+      if (has_ci) {
+        p <- p + geom_ribbon(aes(ymin = LOWER_LIMIT, ymax = UPPER_LIMIT, fill = Model), alpha = 0.16)
+      }
+      p <- p +
+        geom_line(aes(y = NO_DEATHS, color = "Recorded"), linewidth = 1.05) +
+        geom_line(aes(y = EXP_DEATHS, color = Model, linetype = Model), linewidth = 0.9)
+    } else if (plot_type %in% c("ED_bar", "EP_bar")) {
+      p <- p +
+        geom_col(
+          aes(y = if (plot_type == "ED_bar") EXCESS_DEATHS else P_SCORE, fill = Model),
+          position = "dodge", width = 24, alpha = 0.85
+        )
+      if (has_ci) {
+        p <- p +
+          geom_errorbar(
+            aes(
+              ymin = if (plot_type == "ED_bar") EXCESS_LOWER else P_SCORE_LOWER,
+              ymax = if (plot_type == "ED_bar") EXCESS_UPPER else P_SCORE_UPPER,
+              group = Model
+            ),
+            position = position_dodge(24), width = 6, color = "#475569", linewidth = 0.4
+          )
+      }
+      p <- p + geom_hline(yintercept = 0, linetype = "dashed", color = "#334155")
+    } else if (plot_type %in% c("ED_line", "EP_line")) {
+      if (has_ci) {
+        p <- p +
+          geom_ribbon(
+            aes(
+              ymin = if (plot_type == "ED_line") EXCESS_LOWER else P_SCORE_LOWER,
+              ymax = if (plot_type == "ED_line") EXCESS_UPPER else P_SCORE_UPPER,
+              fill = Model
+            ),
+            alpha = 0.16, color = NA
+          )
+      }
+      p <- p +
+        geom_line(aes(y = if (plot_type == "ED_line") EXCESS_DEATHS else P_SCORE, color = Model, linetype = Model), linewidth = 0.95) +
+        geom_hline(yintercept = 0, linetype = "dashed", color = "#334155")
+    }
+
     p <- p +
       scale_x_date(breaks = time_breaks, labels = function(x) format_time_labels(x, data), expand = expansion(mult = 0.02)) +
       scale_y_continuous(
         limits = c(y_min, y_max),
         labels = if (plot_type %in% c("EP_bar", "EP_line")) scales::percent_format(scale = 1) else scales::number_format(big.mark = ",")
       ) +
-      scale_color_manual(name = em_tr("Series"), labels = em_tr, values = c("Recorded" = "black", model_colors), breaks = c("Recorded", names(model_colors))) +
-      scale_fill_manual(name = interval_label, labels = em_tr, values = model_colors, breaks = names(model_colors)) +
+      scale_color_manual(
+        name = em_tr("Series"),
+        labels = em_tr,
+        values = c("Recorded" = "#0F172A", model_colors),
+        breaks = c("Recorded", names(model_colors))
+      ) +
+      scale_fill_manual(
+        name = interval_label,
+        labels = em_tr,
+        values = c(model_colors, event_colors),
+        breaks = names(model_colors)
+      ) +
       scale_linetype_manual(
         name = "Series",
         values = c(
           "Historical Average" = "dashed",
-          "Negative Binomial Regression" = "dotted",
+          "Negative Binomial Regression" = "solid",
           "Quasi-Poisson Model" = "longdash",
           "Zero Inflated Poisson Model" = "twodash",
           "BSTS Model" = "solid",
           "State Space Model" = "solid",
           "ARIMA/SARIMA Model" = "solid",
+          "GAM Spline Model" = "longdash",
+          "Karlinsky-Kobak Model" = "dotdash",
           "Historical Average and Trend Model" = "dotdash"
         ),
         guide = "none"
       ) +
-      labs(title = title, subtitle = subtitle, caption = ci_caption, x = em_tr("Time"), y = switch(plot_type, ACM = em_tr("Number of Deaths"), ED_bar = em_tr("Excess Deaths"), ED_line = em_tr("Excess Deaths"), EP_bar = em_tr("P-Score (%)"), EP_line = em_tr("P-Score (%)"))) +
-      theme_wpro() +
+      labs(
+        title = title,
+        subtitle = subtitle,
+        caption = ci_caption,
+        x = em_tr("Time"),
+        y = switch(plot_type,
+          ACM = em_tr("Number of Deaths"),
+          ED_bar = em_tr("Excess Deaths"),
+          ED_line = em_tr("Excess Deaths"),
+          EP_bar = em_tr("P-Score (%)"),
+          EP_line = em_tr("P-Score (%)")
+        )
+      ) +
+      theme_minimal(base_size = 12) +
       theme(
-        axis.text.x = element_text(angle = 45, hjust = 1),
+        axis.text.x = element_text(angle = 35, hjust = 1, color = "#475569"),
+        axis.text.y = element_text(color = "#475569"),
+        panel.grid.minor = element_blank(),
+        panel.grid.major = element_line(color = "#F1F5F9"),
         legend.position = "bottom",
-        plot.title = element_text(size = 12, face = "bold"),
-        plot.subtitle = element_text(size = 10)
+        plot.title = element_text(size = 14, face = "bold", color = "#00205C"),
+        plot.subtitle = element_text(size = 10.5, color = "#64748B"),
+        plot.caption = element_text(size = 9.5, color = "#64748B")
       )
 
+    if (dplyr::n_distinct(data$Model) > 2L) {
+      p <- p + guides(fill = guide_legend(ncol = 2), colour = guide_legend(ncol = 2)) +
+        theme(legend.box = "vertical")
+    }
     return(p)
   }
 }
 
-# 辅助函数：日期中点计算（保持不变）
 date_midpoint <- function(date1, date2) {
-  if (inherits(date1, "Date") || inherits(date1, "POSIXt")) {
-    date1_num <- as.numeric(date1)
-  } else {
-    date1_num <- date1
-  }
-  if (inherits(date2, "Date") || inherits(date2, "POSIXt")) {
-    date2_num <- as.numeric(date2)
-  } else {
-    date2_num <- date2
-  }
+  date1_num <- if (inherits(date1, "Date") || inherits(date1, "POSIXt")) as.numeric(date1) else date1
+  date2_num <- if (inherits(date2, "Date") || inherits(date2, "POSIXt")) as.numeric(date2) else date2
   mid_num <- (date1_num + date2_num) / 2
   if (inherits(date1, "Date")) {
     return(as.Date(mid_num, origin = "1970-01-01"))

@@ -22,13 +22,8 @@ fit_and_predict_gam <- function(patt_src, hist_src, l_period) {
         hist_src$logdays <- log(7)
         src_pandemic <- patt_src %>% mutate(logdays = log(7))
     } else {
-        days_h <- DOM[hist_src$PERIOD]
-        days_h[hist_src$PERIOD == 2 & (hist_src$YEAR %% 4 == 0)] <- 29
-        hist_src$logdays <- log(days_h)
-
-        days_p <- DOM[patt_src$PERIOD]
-        days_p[patt_src$PERIOD == 2 & (patt_src$YEAR %% 4 == 0)] <- 29
-        src_pandemic <- patt_src %>% mutate(logdays = log(days_p))
+        hist_src$logdays <- log(hist_src$DAYS)
+        src_pandemic <- patt_src %>% mutate(logdays = log(DAYS))
     }
     hist_src$t_index     <- tindex(hist_src)
     src_pandemic$t_index <- tindex(src_pandemic)
@@ -50,7 +45,7 @@ fit_and_predict_gam <- function(patt_src, hist_src, l_period) {
         error = function(e) { warning("GAM fit failed: ", e$message); NULL })
     if (is.null(fit)) return(data.frame())
 
-    model_aic <- tryCatch(as.numeric(AIC(fit)), error = function(e) NA_real_)
+    diagnostics <- count_fit_aic(fit, hist_src, "Negative binomial")
 
     # Predict on the link scale, then draw counts from the fitted NB.
     estim <- mgcv::predict.gam(fit, newdata = src_pandemic, se.fit = TRUE)
@@ -68,14 +63,14 @@ fit_and_predict_gam <- function(patt_src, hist_src, l_period) {
     estim.lower[estim.lower < 0]   <- 0
     estim.upper[estim.upper < 0]   <- 0
 
-    message("模式处理时间: ", round(difftime(Sys.time(), t.start, units = "secs"), 1), " 秒")
+    message("Model fit time: ", round(difftime(Sys.time(), t.start, units = "secs"), 1), " seconds")
 
     list(
         src_pandemic = src_pandemic,
         estim.median = estim.median,
         estim.lower  = estim.lower,
         estim.upper  = estim.upper,
-        aic          = model_aic
+        aic          = diagnostics
     )
 }
 
@@ -86,7 +81,7 @@ update_output_gam <- function(out_data, model_results, pattern, year_predict) {
     estim.upper  <- model_results$estim.upper
 
     if (is.null(src_pandemic) || is.null(estim.median) || is.null(estim.lower) || is.null(estim.upper)) {
-        message("警告: 模式 ", pattern, " 的模型结果无效")
+        message("Invalid fit for subgroup: ", pattern)
         return(out_data)
     }
 
@@ -129,12 +124,8 @@ fcn_gam <- function(src) {
         arrange(SEX, AGE_GROUP, AREA, CAUSE, YEAR, PERIOD) %>%
         mutate(NO_DEATHS = as.numeric(NO_DEATHS))
 
-    nys <- length(unique(src$YEAR))
-    max_period <- max(src$PERIOD, na.rm = TRUE)
-    wm_ident <- ifelse(max_period == 12, "Month", "Week")
-    l_period <- ifelse(max_period == 12, 12, 52)
-
-    src <- calculate_dates(src, max_period, nys, DOM, MOY)
+    wm_ident <- src$WM_IDENTIFIER[1L]
+    l_period <- if (wm_ident == "Month") 12L else 52L
     out_data <- initialize_output(src, wm_ident, l_period)
 
     patterns <- src %>%
@@ -145,7 +136,7 @@ fcn_gam <- function(src) {
     n_pat <- length(patterns)
 
     results <- list()
-    aic_per_pattern <- numeric(0)
+    diagnostics <- list()
 
     for (j in 1:n_pat) {
         pattern <- patterns[j]
@@ -173,7 +164,7 @@ fcn_gam <- function(src) {
 
         if (nrow(result) > 0) {
             results[[j]] <- result
-            aic_per_pattern <- c(aic_per_pattern, model_results$aic)
+            diagnostics[as.character(j)] <- list(model_results$aic)
             message("Processed pattern: ", pattern, " (", nrow(result), " rows)")
         }
     }
@@ -188,8 +179,7 @@ fcn_gam <- function(src) {
 
     out_data <- process_model_results(out_data, "GAM Spline")
 
-    attr(out_data, "aic")             <- if (any(is.finite(aic_per_pattern))) sum(aic_per_pattern, na.rm = TRUE) else NA_real_
-    attr(out_data, "aic_per_pattern") <- aic_per_pattern
+    attr(out_data, "count_aic") <- diagnostics
 
     total_time <- difftime(Sys.time(), start_time, units = "mins")
     message("GAM (spline) model done, total time: ", round(total_time, 2), " minutes")

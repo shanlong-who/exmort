@@ -13,7 +13,7 @@ exmort 0.1.2 supports selecting one country and one cause from a monthly workboo
 
 | Dataset | Coverage | Scope and limitations |
 | --- | --- | --- |
-| Australia | January 2015 to May 2026; 12 categories including the doctor-certified total | Deaths by month of occurrence, doctor-certified deaths only. Some categories overlap. COVID-19 starts in 2020 and has no pre-2020 baseline. The example analysis starts in 2020, using 2015-2019 as baseline for other causes. |
+| Australia | January 2015 to August 2026; 12 categories including the doctor-certified total | Deaths by month of occurrence, doctor-certified deaths only. Some categories overlap. COVID-19 starts in 2020 and has no pre-2020 baseline. The example analysis starts in 2020, using 2015-2019 as baseline for other causes. |
 | Philippines | January 2019 to December 2024; 116 categories including all causes | Registered deaths by month of occurrence. History uses the official PSA report and Excel tables; 2023-2024 use OpenSTAT. Categories include totals and subcategories and must not be added together. The example compares 2024 with 2019-2023. This historical comparison includes pandemic years and is not a pre-pandemic counterfactual. |
 
 Both workbooks contain a **Sources** sheet with exact URLs, retrieval date, coverage, revisions, symbols and limitations. ABS revised observations replace earlier overlapping observations. Reported counts are preserved; no cause counts are allocated from all-cause totals. The available public data can be retrieved without an API key. Bundled workbooks work without a network connection; they are snapshots, not automatic live updates.

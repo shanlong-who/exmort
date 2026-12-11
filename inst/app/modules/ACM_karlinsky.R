@@ -32,14 +32,13 @@ fit_and_predict_karlinsky <- function(patt_src, hist_src, l_period) {
     estim.lower  <- pmax(pred$lwr, 0)
     estim.upper  <- pmax(pred$upr, 0)
 
-    message("模式处理时间: ", round(difftime(Sys.time(), t.start, units = "secs"), 1), " 秒")
+    message("Model fit time: ", round(difftime(Sys.time(), t.start, units = "secs"), 1), " seconds")
 
     list(
         src_pandemic = src_pandemic,
         estim.median = estim.median,
         estim.lower  = estim.lower,
-        estim.upper  = estim.upper,
-        aic          = NA_real_  # Gaussian LM AIC not comparable to count models
+        estim.upper  = estim.upper
     )
 }
 
@@ -50,7 +49,7 @@ update_output_karlinsky <- function(out_data, model_results, pattern, year_predi
     estim.upper  <- model_results$estim.upper
 
     if (is.null(src_pandemic) || is.null(estim.median) || is.null(estim.lower) || is.null(estim.upper)) {
-        message("警告: 模式 ", pattern, " 的模型结果无效")
+        message("Invalid fit for subgroup: ", pattern)
         return(out_data)
     }
 
@@ -93,12 +92,8 @@ fcn_karlinsky <- function(src) {
         arrange(SEX, AGE_GROUP, AREA, CAUSE, YEAR, PERIOD) %>%
         mutate(NO_DEATHS = as.numeric(NO_DEATHS))
 
-    nys <- length(unique(src$YEAR))
-    max_period <- max(src$PERIOD, na.rm = TRUE)
-    wm_ident <- ifelse(max_period == 12, "Month", "Week")
-    l_period <- ifelse(max_period == 12, 12, 52)
-
-    src <- calculate_dates(src, max_period, nys, DOM, MOY)
+    wm_ident <- src$WM_IDENTIFIER[1L]
+    l_period <- if (wm_ident == "Month") 12L else 52L
     out_data <- initialize_output(src, wm_ident, l_period)
 
     patterns <- src %>%
@@ -109,7 +104,6 @@ fcn_karlinsky <- function(src) {
     n_pat <- length(patterns)
 
     results <- list()
-    aic_per_pattern <- numeric(0)
 
     for (j in 1:n_pat) {
         pattern <- patterns[j]
@@ -137,7 +131,6 @@ fcn_karlinsky <- function(src) {
 
         if (nrow(result) > 0) {
             results[[j]] <- result
-            aic_per_pattern <- c(aic_per_pattern, model_results$aic)
             message("Processed pattern: ", pattern, " (", nrow(result), " rows)")
         }
     }
@@ -151,11 +144,6 @@ fcn_karlinsky <- function(src) {
     }
 
     out_data <- process_model_results(out_data, "Karlinsky-Kobak")
-
-    # Gaussian LM AIC is not comparable to the count models, so this stays NA and
-    # the model is excluded from the Best Fit winner selection.
-    attr(out_data, "aic")             <- if (any(is.finite(aic_per_pattern))) sum(aic_per_pattern, na.rm = TRUE) else NA_real_
-    attr(out_data, "aic_per_pattern") <- aic_per_pattern
 
     total_time <- difftime(Sys.time(), start_time, units = "mins")
     message("Karlinsky-Kobak model done, total time: ", round(total_time, 2), " minutes")

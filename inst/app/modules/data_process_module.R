@@ -1,150 +1,163 @@
-source_module("modules/interface_language.R")
+if (!exists("em_ui", mode = "function")) source_module("modules/interface_language.R")
 library(shiny)
 library(DT)
-library(reactable)   # Formatted preview tables
-library(plotly)      # Sparkline of the uploaded death series
-library(openxlsx)    # Reading Excel files
-library(lubridate)   # Date processing
-library(dplyr)       # Data operations
-library(shinyjs)     # JavaScript-based UI helpers (progress messages)
-library(shinyalert)  # Modal dialogs for validation errors
-library(zoo)         # na.locf for forward-filling area labels
+library(openxlsx)
+library(lubridate)
+library(dplyr)
+library(shinyjs)
+library(zoo)
 
 source_module("modules/utils.R")
 source_module("modules/data_validation.R")
 source_module("modules/cause_data.R")
 
-# UI for the Data tab
 data_process_module_ui <- function(id) {
   ns <- NS(id)
   fluidPage(
     useShinyjs(),
     tags$head(
-      tags$link(rel = "stylesheet", type = "text/css", href = "style.css"),
       tags$style(HTML("
-        /* Download button spacing */
-        .dt-buttons {
-          margin-bottom: 10px;
-        }
-        .download-btn {
-          margin-bottom: 10px;
-        }
+        .dt-buttons { margin-bottom: 10px; }
+        .download-btn { margin-top: 12px; }
       "))
     ),
     fluidRow(
+      # Left Configuration Column (4 cols)
       column(
-        7,
-        tabsetPanel(
-          id = ns("datatabs"),
-          tabPanel(
-            "Upload Data",
-            br(),
-            wellPanel(
-              p("This tool estimates weekly or monthly excess deaths in the Western Pacific Region."),
-              p(
-                strong("Expected deaths"), 
-                "are estimated using user-selected statistical models, including ", 
-                strong("Negative Binomial regression, Poisson regression, "), 
-                "and ", 
-                strong("ARIMA time series models"), 
-                ", based on a user-defined baseline period (typically pre-incident)."
-              ),
-              p(
-                class = "helper", icon("question-circle"),
-                span("What format does the Excel file need?", style = "font-size:0.85em;"),
-                br(), "Please upload a *.xls or *.xlsx file following the WHO standardized template."
-              ),
-              selectizeInput(ns("template_country"),
-                label = "Download a template:",
-                choices = c(
-                  "Choose a template" = "",
-                  "Australia (empty template)", "Philippines (empty template)", "French Polynesia (empty template)",
-                  "Generic Monthly template", "Generic Weekly template", "Cause-specific monthly template",
-                  "Australia (filled up to August 2020)", "Japan (filled up to August 2020)",
-                  "Republic of Korea (filled up to August 2020)", "New Zealand (filled up to August 2020)",
-                  "Philippines (filled up to August 2020)"
-                )
-              ),
-              downloadButton(ns("download_templates"), "Download template"),
-              br(), br(),
-              selectInput(ns("filetype"),
-                label = "Open a data set",
-                choices = c(
-                  "Excel spreadsheet (*.xls or *.xlsx)" = 1,
-                  "Built-in example data" = 2
-                )
-              ),
-              conditionalPanel(
-                condition = paste0("input['", ns("filetype"), "'] == 1"),
-                fileInput(ns("rawdatafile"), label = NULL, accept = c(".xls", ".xlsx")),
-                uiOutput(ns("selectsheet")),
-                uiOutput(ns("selecteventsheet")),
-                actionButton(ns("loadEvents"), "Merge Mortality/Events Data"),
-                # Progress / status message line for uploaded data.
-                div(id = ns("progress_upload"), style = "color: blue; margin-top: 10px;")
-              ),
-              conditionalPanel(
-                condition = paste0("input['", ns("filetype"), "'] == 2"),
-                selectizeInput(ns("samplecountry"),
-                  label = "Choose a country",
-                  choices = c("Choose a country" = "", names(builtin_mortality_registry()))
-                ),
-                uiOutput(ns("selectbuiltinsheet")),
-                uiOutput(ns("selectbuiltineventsheet")),
-                actionButton(ns("loadBuiltinEvents"), "Merge Built-in Data"),
-                # Progress / status message line for built-in data.
-                div(id = ns("progress_builtin"), style = "color: blue; margin-top: 10px;")
-              ),
-              # Persistent validation feedback (stays visible after the modal is
-              # dismissed so the user can fix the file against it).
-              uiOutput(ns("validation_panel")),
-              uiOutput(ns("analysis_selection"))
+        4,
+        div(
+          class = "em-card",
+          div(
+            class = "em-card-header",
+            div(
+              h3(class = "em-card-title", icon("database"), "1. Data Source"),
+              p(class = "em-card-subtitle", "Upload a WHO Excel workbook or load an official built-in dataset.")
             )
           ),
-          tabPanel(
-            "View Data",
-            br(),
-            p("Below is the selected mortality series. Expected columns: 'AREA', 'AGE_GROUP', 'SEX', 'YEAR', 'PERIOD', 'NO_DEATHS'."),
-            wellPanel(
-              h4("Merged Data Table"),
-              p(class = "helper", style = "font-size:0.85em;color:#555;",
-                "Mortality data joined with event annotations — the input to the models."),
-              reactable::reactableOutput(ns("ACM_table"), width = "100%"),
-              # Download button
-              div(class = "download-btn", style = "margin-top:10px;",
-                downloadButton(ns("downloadMergedData"), "Download Full Data")
-              ),
+          selectInput(
+            ns("filetype"),
+            label = "Open a data set",
+            choices = c(
+              "Built-in example data" = 2,
+              "Excel spreadsheet (*.xls or *.xlsx)" = 1
             ),
-            wellPanel(
-              h4("Mortality Data (processed)"),
-              reactable::reactableOutput(ns("raw_mortality_table"), width = "100%"),
-              # Download button
-              div(class = "download-btn", style = "margin-top:10px;",
-                downloadButton(ns("downloadRawData"), "Download Full Data")
+            selected = 2
+          ),
+          conditionalPanel(
+            condition = paste0("input['", ns("filetype"), "'] == 1"),
+            fileInput(ns("rawdatafile"), label = "Upload Excel file (.xls / .xlsx)", accept = c(".xls", ".xlsx")),
+            uiOutput(ns("selectsheet")),
+            uiOutput(ns("selecteventsheet")),
+            actionButton(ns("loadEvents"), "Merge Mortality/Events Data", icon = icon("check"), class = "btn-primary btn-block"),
+            div(id = ns("progress_upload"), style = "color: #007EB8; font-weight: 600; margin-top: 10px;")
+          ),
+          conditionalPanel(
+            condition = paste0("input['", ns("filetype"), "'] == 2"),
+            radioButtons(ns("dataset_collection"), "Data collection",
+              choices = c("COVID-19 baseline datasets" = "Default",
+                          "Supplementary data" = "Supplementary",
+                          "Earlier examples and cause-specific data" = "examples"),
+              selected = "Default"),
+            selectizeInput(
+              ns("samplecountry"),
+              label = "Choose a country",
+              choices = c("Choose a dataset" = "", names(builtin_mortality_registry("Default")))
+            ),
+            tags$details(tags$summary(em_label("Sources for all 28 countries")),
+                        uiOutput(ns("country_catalog"))),
+            uiOutput(ns("selectbuiltinsheet")),
+            uiOutput(ns("selectbuiltineventsheet")),
+            actionButton(ns("loadBuiltinEvents"), "Merge Built-in Data", icon = icon("play"), class = "btn-primary btn-block"),
+            div(id = ns("progress_builtin"), style = "color: #007EB8; font-weight: 600; margin-top: 10px;")
+          ),
+          uiOutput(ns("analysis_selection"))
+        ),
+
+        # Collapsible Templates Card
+        tags$details(
+          class = "em-accordion",
+          tags$summary(span(icon("file-excel", style = "color:#059669; margin-right:8px;"), "Download Standardized Excel Templates")),
+          div(
+            class = "em-accordion-body",
+            p(
+              style = "font-size: 12.5px; color: #475569;",
+              "Please upload a *.xls or *.xlsx file following the WHO standardized template."
+            ),
+            selectizeInput(
+              ns("template_country"),
+              label = "Download a template:",
+              choices = c(
+                "Choose a template" = "",
+                "Generic Monthly template",
+                "Generic Weekly template",
+                "Cause-specific monthly template",
+                "Australia (empty template)",
+                "Philippines (empty template)",
+                "French Polynesia (empty template)",
+                "Australia (example workbook)" = "Australia (filled up to August 2020)",
+                "Japan (example workbook)" = "Japan (filled up to August 2020)",
+                "Republic of Korea (example workbook)" = "Republic of Korea (filled up to August 2020)",
+                "New Zealand (example workbook)" = "New Zealand (filled up to August 2020)",
+                "Philippines (example workbook)" = "Philippines (filled up to August 2020)"
               )
             ),
-            wellPanel(
-              h4("Events Data"),
-              reactable::reactableOutput(ns("events_table"), width = "100%"),
-              # Download button
-              div(class = "download-btn", style = "margin-top:10px;",
-                downloadButton(ns("downloadEventsData"), "Download Full Data")
-              )
-            )
+            downloadButton(ns("download_templates"), "Download template", class = "btn-default btn-block")
           )
         )
       ),
+
+      # Right Inspection, Timeline & Data Explorer Column (8 cols)
       column(
-        4,
-        tabsetPanel(
-          tabPanel(
-            "Data Summary", br(),
-            uiOutput(ns("health_cards")),
-            div(style = "font-size:0.82em;color:#555;margin:6px 2px 2px;",
-                "Reported deaths over time (national total)"),
-            plotly::plotlyOutput(ns("health_spark"), height = "150px"),
-            br(),
-            reactable::reactableOutput(ns("health_breakdown"))
+        8,
+        uiOutput(ns("data_overview_panel")),
+
+        # Online Interactive Event Editor (shown once data is loaded)
+        uiOutput(ns("online_event_editor_ui")),
+
+        # Data Tables Card
+        div(
+          class = "em-card",
+          div(
+            class = "em-card-header",
+            div(
+              h3(class = "em-card-title", icon("table"), "View Data"),
+              p(class = "em-card-subtitle", "The table shows the selected country and cause. Counts of zero are retained. Missing counts remain blank.")
+            )
+          ),
+          tabsetPanel(
+            id = ns("datatabs"),
+            tabPanel(
+              "Merged Data Table",
+              br(),
+              DTOutput(ns("ACM_table"), width = "100%"),
+              div(
+                class = "download-btn",
+                downloadButton(ns("downloadMergedData"), "Download selected series", class = "btn-default btn-sm")
+              )
+            ),
+            tabPanel(
+              "Events Data",
+              br(),
+              DTOutput(ns("events_table"), width = "100%"),
+              div(
+                class = "download-btn",
+                downloadButton(ns("downloadEventsData"), "Download Full Data", class = "btn-default btn-sm")
+              )
+            ),
+            tabPanel(
+              "Raw Mortality Data",
+              br(),
+              DTOutput(ns("raw_mortality_table"), width = "100%"),
+              div(
+                class = "download-btn",
+                downloadButton(ns("downloadRawData"), "Download Full Data", class = "btn-default btn-sm")
+              )
+            ),
+            tabPanel(
+              "Data Summary",
+              br(),
+              verbatimTextOutput(ns("ACMsum"))
+            )
           )
         )
       )
@@ -152,19 +165,37 @@ data_process_module_ui <- function(id) {
   )
 }
 
-# Server logic for the Data tab
 data_process_module_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    # Local reactive store, mirrored into the shared rv after each change.
+    observeEvent(input$dataset_collection, {
+      choices <- names(builtin_mortality_registry(input$dataset_collection))
+      updateSelectizeInput(session, "samplecountry",
+        choices = c(stats::setNames("", em_tr("Choose a dataset")), choices), selected = "")
+    }, ignoreInit = TRUE)
+
+    output$country_catalog <- renderUI({
+      catalog <- wpr_app_catalog()
+      tags$div(style = "max-height: 26rem; overflow: auto;",
+        tags$table(class = "table table-condensed",
+          tags$thead(tags$tr(lapply(c("Country", "Collection", "Verified coverage", "Source"),
+            function(label) tags$th(em_label(label))))),
+          tags$tbody(lapply(seq_len(nrow(catalog)), function(i) {
+            row <- catalog[i, ]
+            dates <- if (is.na(row$First)) em_label("No verified monthly series") else paste(row$First, row$Last, sep = " – ")
+            tags$tr(tags$td(row$Country), tags$td(em_label(row$Collection)), tags$td(dates),
+                    tags$td(tags$a(href = row$Source, target = "_blank", rel = "noopener noreferrer", em_label("Source"))))
+          }))))
+    })
+
     data <- reactiveValues(
       acm_rawdata = NULL,
       acm_data = NULL,
       event_data = NULL,
+      original_event_data = NULL,
       merged_data = NULL,
-      data_description = NULL,
-      source_note = NULL
+      data_description = NULL
     )
 
     selected_mortality <- reactive({
@@ -179,6 +210,8 @@ data_process_module_server <- function(id, rv) {
       country_data[country_data$CAUSE == cause, , drop = FALSE]
     })
 
+    validation_state <- reactiveVal(NULL)
+
     output$analysis_selection <- renderUI({
       req(data$merged_data)
       countries <- unique(data$merged_data$COUNTRY)
@@ -187,23 +220,228 @@ data_process_module_server <- function(id, rv) {
       selected <- if (isTRUE(input$selected_cause %in% causes)) input$selected_cause else if ("Total" %in% causes) "Total" else causes[1]
       tagList(
         tags$hr(),
+        p(class = "em-section-label", em_label("2. Analysis Scope")),
         selectInput(ns("selected_country"), em_label("Country"), countries, selected = country),
         selectizeInput(ns("selected_cause"), em_label("Cause of death"), causes, selected = selected),
         helpText(em_label("One country and one cause are analysed at a time. Changing either selection clears the previous results.")),
-        textOutput(ns("selection_coverage")),
-        helpText(data$source_note)
+        div(class = "em-banner-info", textOutput(ns("selection_coverage"))),
+        if (!is.null(data$source_note) && nzchar(data$source_note)) helpText(data$source_note)
       )
     })
 
     output$selection_coverage <- renderText({
       selected <- selected_mortality()
       baseline <- selected[selected$event_index == "0", , drop = FALSE]
-      summary <- sprintf(em_tr("%d-%d; %d periods; %d missing counts; %d baseline periods."),
-        min(selected$YEAR), max(selected$YEAR), nrow(selected), sum(is.na(selected$NO_DEATHS)), nrow(baseline))
+      summary <- sprintf(
+        em_tr("%d-%d; %d periods; %d missing counts; %d baseline periods."),
+        min(selected$YEAR), max(selected$YEAR), nrow(selected), sum(is.na(selected$NO_DEATHS)), nrow(baseline)
+      )
       if (nrow(baseline) < 24 && any(selected$CAUSE != "Total")) {
         summary <- paste(summary, em_tr("Cause-specific modelling needs at least two complete baseline years. You can inspect and download these data."))
       }
       summary
+    })
+
+    # Live Data Health KPI Cards + Visual Baseline/Event Timeline Ribbon
+    output$data_overview_panel <- renderUI({
+      if (is.null(data$merged_data)) {
+        return(div(
+          class = "em-card",
+          style = "text-align: center; padding: 32px 24px;",
+          div(class = "em-empty-icon", icon("folder-open")),
+          h3(style = "margin: 0 0 8px; font-size: 18px;", em_label("Ready to Load Mortality Data")),
+          p(
+            style = "color: #64748B; max-width: 520px; margin: 0 auto 18px;",
+            em_label("Select a built-in WHO WPRO dataset on the left (or upload your own Excel workbook) and click Merge to inspect baseline readiness and event windows.")
+          )
+        ))
+      }
+
+      sel <- selected_mortality()
+      # Prefer national/total subgroup for timeline & death KPI so multi-stratum series don't double-count
+      tl_df <- sel
+      if ("SEX" %in% names(tl_df) && "Total" %in% tl_df$SEX) tl_df <- tl_df[tl_df$SEX == "Total", , drop = FALSE]
+      if ("AGE_GROUP" %in% names(tl_df) && "Total" %in% tl_df$AGE_GROUP) tl_df <- tl_df[tl_df$AGE_GROUP == "Total", , drop = FALSE]
+      if ("AREA" %in% names(tl_df) && "National level" %in% tl_df$AREA) {
+        tl_df <- tl_df[tl_df$AREA == "National level", , drop = FALSE]
+      } else if ("AREA" %in% names(tl_df)) {
+        tl_df <- tl_df[tl_df$AREA == tl_df$AREA[1], , drop = FALSE]
+      }
+      tl_df <- tl_df[order(tl_df$YEAR, tl_df$PERIOD), , drop = FALSE]
+
+      yr_range <- sprintf("%d – %d", min(sel$YEAR, na.rm = TRUE), max(sel$YEAR, na.rm = TRUE))
+      freq_txt <- if ("WM_IDENTIFIER" %in% names(sel)) em_tr(sel$WM_IDENTIFIER[1]) else ""
+      n_periods <- nrow(tl_df)
+      n_base <- sum(tl_df$event_index == "0" & !is.na(tl_df$NO_DEATHS), na.rm = TRUE)
+      n_miss <- sum(is.na(sel$NO_DEATHS))
+      total_deaths <- if (all(is.na(tl_df$NO_DEATHS))) "N/A" else format(round(sum(tl_df$NO_DEATHS, na.rm = TRUE)), big.mark = ",")
+      n_events <- length(unique(tl_df$event_name[!is.na(tl_df$event_index) & tl_df$event_index != "0"]))
+
+      base_ok <- if (any(sel$CAUSE != "Total")) n_base >= 24 else n_base >= 12
+
+      # Build visual timeline segments
+      segs <- lapply(seq_len(nrow(tl_df)), function(i) {
+        r <- tl_df[i, ]
+        cls <- if (is.na(r$NO_DEATHS)) {
+          "em-tl-seg em-tl-missing"
+        } else if (!is.na(r$event_index) && r$event_index != "0") {
+          "em-tl-seg em-tl-event"
+        } else {
+          "em-tl-seg em-tl-baseline"
+        }
+        tip <- sprintf(
+          "%d-%02d | %s | Deaths: %s",
+          r$YEAR, r$PERIOD,
+          if (!is.na(r$event_index) && r$event_index != "0") r$event_name else "Baseline",
+          ifelse(is.na(r$NO_DEATHS), "Missing", format(r$NO_DEATHS, big.mark = ","))
+        )
+        tags$div(class = cls, title = tip)
+      })
+
+      tagList(
+        div(
+          class = "em-kpi-grid",
+          div(
+            class = "em-kpi-card kpi-navy",
+            div(class = "em-kpi-label", em_label("Coverage & Frequency"), icon("calendar-alt")),
+            div(class = "em-kpi-value", yr_range),
+            div(class = "em-kpi-meta", paste0(freq_txt, " · ", n_periods, " ", em_tr("Periods")))
+          ),
+          div(
+            class = paste("em-kpi-card", if (base_ok) "kpi-ok" else "kpi-warn"),
+            div(class = "em-kpi-label", em_label("Baseline Periods"), icon("check-circle")),
+            div(class = paste("em-kpi-value", if (base_ok) "val-ok" else ""), n_base),
+            div(class = "em-kpi-meta", paste0(n_events, " ", em_tr("Events annotated")))
+          ),
+          div(
+            class = "em-kpi-card",
+            div(class = "em-kpi-label", em_label("Recorded_deaths"), icon("users")),
+            div(class = "em-kpi-value", total_deaths),
+            div(class = "em-kpi-meta", paste(sel$COUNTRY[1], "·", sel$CAUSE[1]))
+          ),
+          div(
+            class = paste("em-kpi-card", if (n_miss == 0) "kpi-ok" else "kpi-warn"),
+            div(class = "em-kpi-label", em_label("Missing death counts"), icon("clipboard-check")),
+            div(class = "em-kpi-value", n_miss),
+            div(class = "em-kpi-meta", if (n_miss == 0) em_label("Complete series") else em_label("Blank values retained as NA"))
+          )
+        ),
+        div(
+          class = "em-card",
+          div(
+            class = "em-card-header",
+            div(
+              h3(class = "em-card-title", icon("stream"), em_label("Series Timeline: Baseline vs. Event Windows")),
+              p(class = "em-card-subtitle", em_label("Hover over any period block to inspect date, assignment, and recorded death count."))
+            ),
+            actionButton(ns("proceed_to_model"), em_label("Proceed to Model Selection ->"), class = "btn-primary btn-sm")
+          ),
+          div(
+            class = "em-timeline-wrap",
+            div(class = "em-timeline-track", segs),
+            div(
+              class = "em-timeline-legend",
+              div(
+                class = "em-legend-items",
+                span(span(class = "em-legend-dot", style = "background:#0284C7;"), em_label("Baseline (Training)")),
+                span(span(class = "em-legend-dot", style = "background:#EA580C;"), em_label("Event Analysis Period")),
+                span(span(class = "em-legend-dot", style = "background:#94A3B8;"), em_label("Missing Count (NA)"))
+              ),
+              span(sprintf("%d → %d", min(tl_df$YEAR, na.rm = TRUE), max(tl_df$YEAR, na.rm = TRUE)))
+            )
+          )
+        )
+      )
+    })
+
+    # Online Event Window Quick Editor (no need to leave browser to adjust event dates!)
+    output$online_event_editor_ui <- renderUI({
+      req(data$acm_data)
+      tags$details(
+        class = "em-accordion",
+        tags$summary(span(icon("calendar-plus", style = "color:#009ADE; margin-right:8px;"), em_label("Customize Event Periods Online (Sensitivity Analysis)"))),
+        div(
+          class = "em-accordion-body",
+          p(
+            style = "font-size: 12.5px; color: #475569; margin-bottom: 12px;",
+            em_label("Add or replace incident periods directly in the browser without editing the Excel file. Periods outside event windows with observed counts before events serve as the baseline.")
+          ),
+          fluidRow(
+            column(4, textInput(ns("new_ev_name"), em_label("Event Name"), placeholder = "e.g. 2022 Winter Wave")),
+            column(4, dateInput(ns("new_ev_start"), em_label("Start Date"), value = "2020-01-01")),
+            column(4, dateInput(ns("new_ev_end"), em_label("End Date"), value = "2022-12-31"))
+          ),
+          div(
+            style = "display: flex; gap: 8px; flex-wrap: wrap;",
+            actionButton(ns("btn_add_event"), em_label("Add Event Window"), icon = icon("plus"), class = "btn-primary btn-sm"),
+            actionButton(ns("btn_replace_events"), em_label("Use Only This Event"), icon = icon("sync"), class = "btn-default btn-sm"),
+            actionButton(ns("btn_reset_events"), em_label("Reset to Workbook Events"), icon = icon("undo"), class = "btn-default btn-sm")
+          )
+        )
+      )
+    })
+
+    apply_custom_events <- function(new_ev_df) {
+      tryCatch({
+        validation_msg <- validate_uploaded_data(data$acm_data, new_ev_df)
+        if (!is.null(validation_msg)) stop(validation_msg, call. = FALSE)
+        merged <- mergeEventsData(data$acm_data, new_ev_df)
+        data$event_data <- new_ev_df
+        data$merged_data <- merged
+        clear_mortality_results(rv)
+        showNotification(em_tr("Data merged successfully!"), type = "message", duration = 4)
+      }, error = function(e) {
+        showNotification(em_tr(conditionMessage(e)), type = "error", duration = 10)
+      })
+    }
+
+    observeEvent(input$btn_add_event, {
+      req(data$acm_data, data$event_data, input$new_ev_start, input$new_ev_end)
+      nm <- trimws(input$new_ev_name %||% "")
+      if (!nzchar(nm)) nm <- paste0("Event ", nrow(data$event_data) + 1L)
+      if (as.Date(input$new_ev_end) < as.Date(input$new_ev_start)) {
+        showNotification(em_tr("Event end date must be on or after start date."), type = "error")
+        return()
+      }
+      cur <- data$event_data
+      new_row <- cur[1, , drop = FALSE]
+      new_row[] <- NA
+      if ("event_name" %in% names(new_row)) new_row$event_name <- nm
+      if ("start_date" %in% names(new_row)) new_row$start_date <- as.Date(input$new_ev_start)
+      if ("end_date" %in% names(new_row)) new_row$end_date <- as.Date(input$new_ev_end)
+      if ("event_index" %in% names(new_row)) new_row$event_index <- as.character(nrow(cur) + 1L)
+      updated <- dplyr::bind_rows(
+        dplyr::mutate(cur, across(any_of(c("start_date", "end_date")), as.Date)),
+        new_row
+      )
+      apply_custom_events(updated)
+    })
+
+    observeEvent(input$btn_replace_events, {
+      req(data$acm_data, input$new_ev_start, input$new_ev_end)
+      nm <- trimws(input$new_ev_name %||% "")
+      if (!nzchar(nm)) nm <- "Analysis Period"
+      if (as.Date(input$new_ev_end) < as.Date(input$new_ev_start)) {
+        showNotification(em_tr("Event end date must be on or after start date."), type = "error")
+        return()
+      }
+      single_ev <- data.frame(
+        event_name = nm,
+        start_date = as.Date(input$new_ev_start),
+        end_date = as.Date(input$new_ev_end),
+        event_index = "1",
+        stringsAsFactors = FALSE
+      )
+      apply_custom_events(single_ev)
+    })
+
+    observeEvent(input$btn_reset_events, {
+      req(data$acm_data, data$original_event_data)
+      apply_custom_events(data$original_event_data)
+    })
+
+    observeEvent(input$proceed_to_model, {
+      session$sendCustomMessage("navigateTab", "tab3")
     })
 
     observeEvent(selected_mortality(), {
@@ -212,7 +450,6 @@ data_process_module_server <- function(id, rv) {
       rv$selected_cause <- selected_mortality()$CAUSE[1]
     }, ignoreNULL = TRUE)
 
-    # Expose the selected series while retaining the complete imported dataset.
     observe({
       rv$display_source <- data$display_source
       rv$acm_rawdata <- data$acm_rawdata
@@ -222,90 +459,6 @@ data_process_module_server <- function(id, rv) {
       rv$merged_data <- if (is.null(data$merged_data)) NULL else selected_mortality()
       rv$data_description <- if (is.null(data$merged_data)) data$data_description else
         paste(data$data_description, "-", selected_mortality()$COUNTRY[1], "-", selected_mortality()$CAUSE[1])
-    })
-
-
-    # Last validation result, persisted so the inline panel survives the modal.
-    validation_state <- reactiveVal(NULL)
-
-    # --- Shared formatted preview table -------------------------------------
-    # Thousands separators on count columns, event_name shown as a pill, text
-    # left-aligned / numerics right-aligned, filterable + striped. One helper so
-    # all three preview tables (merged / mortality / events) stay consistent.
-    make_preview_table <- function(df, placeholder = "No data loaded yet.") {
-      if (is.null(df) || nrow(df) == 0) {
-        return(em_reactable(
-          data.frame(Message = em_tr(placeholder)),
-          sortable = FALSE, pagination = FALSE,
-          defaultColDef = reactable::colDef(headerStyle = list(background = "#f7f7f7"))
-        ))
-      }
-      df <- as.data.frame(df)
-      count_cols <- intersect(c("NO_DEATHS", "DAYS", "EXP_DEATHS"), names(df))
-      col_defs <- list()
-      for (cc in count_cols) {
-        col_defs[[cc]] <- reactable::colDef(
-          format = reactable::colFormat(separators = TRUE, digits = 0), align = "right"
-        )
-      }
-      if ("event_name" %in% names(df)) {
-        col_defs[["event_name"]] <- reactable::colDef(
-          name = "Event",
-          cell = function(value) {
-            if (is.na(value) || value == "") {
-              htmltools::tags$span(style = "color:#bbb;", "–")
-            } else {
-              htmltools::tags$span(
-                style = "background:#eaf3fa;color:#0072B2;padding:1px 7px;border-radius:8px;font-size:0.85em;",
-                value)
-            }
-          }
-        )
-      }
-      em_reactable(
-        df,
-        columns = col_defs,
-        filterable = TRUE, searchable = TRUE, striped = TRUE, highlight = TRUE,
-        compact = TRUE, defaultPageSize = 12, showPageSizeOptions = TRUE,
-        pageSizeOptions = c(12, 25, 50), wrap = FALSE, resizable = TRUE,
-        defaultColDef = reactable::colDef(align = "left", headerStyle = list(background = "#f7f7f7")),
-        theme = reactable::reactableTheme(borderColor = "#e5e5e5", stripedColor = "#fafafa")
-      )
-    }
-
-    # --- Data-health helpers -------------------------------------------------
-    # National-total slice (most-aggregated SEX/AGE if a "Total" level exists),
-    # so headline totals and the sparkline do not sum across subgroups.
-    national_total <- reactive({
-      df <- as.data.frame(selected_mortality())
-      # req(df) alone does NOT stop here: isTruthy() treats a data.frame as
-      # truthy whenever it is non-NULL (a data.frame is a list, not atomic),
-      # so an empty/NULL merged_data (as.data.frame(NULL) -> 0x0) would slip
-      # through and the metrics below would run on absent columns.
-      req(is.data.frame(df), nrow(df) > 0)
-      if ("AGE_GROUP" %in% names(df) && "Total" %in% df$AGE_GROUP) df <- df[df$AGE_GROUP == "Total", ]
-      if ("SEX" %in% names(df) && "Total" %in% df$SEX) df <- df[df$SEX == "Total", ]
-      df
-    })
-
-    health_metrics <- reactive({
-      df <- as.data.frame(selected_mortality())
-      req(is.data.frame(df), nrow(df) > 0)
-      weekly <- all(df$WM_IDENTIFIER == "Week")
-      fmt <- function(y, p) if (weekly) sprintf("%d W%02d", y, p) else paste(y, month.abb[p])
-      lo_y <- min(df$YEAR, na.rm = TRUE); lo_p <- min(df$PERIOD[df$YEAR == lo_y], na.rm = TRUE)
-      hi_y <- max(df$YEAR, na.rm = TRUE); hi_p <- max(df$PERIOD[df$YEAR == hi_y], na.rm = TRUE)
-      n_events <- if ("event_name" %in% names(df)) length(setdiff(unique(df$event_name), c("", NA, "0"))) else NA_integer_
-      n_missing <- sum(is.na(df$NO_DEATHS))
-      list(
-        n_records    = nrow(df),
-        period_type  = if (weekly) "Weekly" else "Monthly",
-        date_range   = paste0(fmt(lo_y, lo_p), " – ", fmt(hi_y, hi_p)),
-        n_events     = n_events,
-        total_deaths = sum(national_total()$NO_DEATHS, na.rm = TRUE),
-        n_missing    = n_missing,
-        pct_missing  = if (nrow(df) > 0) 100 * n_missing / nrow(df) else 0
-      )
     })
 
     output$selectsheet <- renderUI({
@@ -319,12 +472,8 @@ data_process_module_server <- function(id, rv) {
       req(input$rawdatafile, input$sheetname)
       sheets <- readxl::excel_sheets(input$rawdatafile$datapath)
       event_sheets <- setdiff(sheets, input$sheetname)
-      # Offer ALL candidate event sheets (so events(m) etc. are selectable);
-      # only the default selection is a scalar. The old ifelse() collapsed
-      # `choices` to a single sheet because ifelse() returns a length-1 value.
-      selected_event_sheet <- if ("events" %in% event_sheets) "events" else event_sheets[1]
-      selectInput(ns("eventsheetname"), em_label("Select events data sheet"),
-                  choices = event_sheets, selected = selected_event_sheet)
+      selected_event_sheets <- ifelse("events" %in% sheets, "events", event_sheets)
+      selectInput(ns("eventsheetname"), em_label("Select events data sheet"), choices = selected_event_sheets)
     })
 
     output$selectbuiltinsheet <- renderUI({
@@ -343,18 +492,18 @@ data_process_module_server <- function(id, rv) {
       if (file.exists(file_path)) {
         sheets <- readxl::excel_sheets(file_path)
         event_sheets <- setdiff(sheets, input$builtinsheetname)
-        selected_event_sheet <- if ("events" %in% event_sheets) "events" else event_sheets[1]
+        selected_event_sheet <- ifelse("events" %in% event_sheets, "events", event_sheets)
         selectInput(ns("builtineventsheetname"), em_label("Select events data sheet"), choices = event_sheets, selected = selected_event_sheet)
       }
     })
 
-    # Load and merge uploaded data, with a progress bar and validation.
     observeEvent(input$loadEvents, {
       req(input$rawdatafile, input$sheetname, input$eventsheetname)
 
       shinyjs::html(ns("progress_upload"), em_tr("Processing data, please wait..."))
       shinyjs::show(ns("progress_upload"))
 
+      req(input$rawdatafile$datapath)
       temp_file <- tempfile(pattern = "upload_", fileext = ".xlsx")
       file.copy(input$rawdatafile$datapath, temp_file, overwrite = TRUE)
 
@@ -387,20 +536,20 @@ data_process_module_server <- function(id, rv) {
             return(invisible(NULL))
           }
 
-          # Validation passed: commit the new data, then merge.
+          merged <- mergeEventsData(acm_data_new, event_data_new)
           data$source_note <- mortality_source_note(temp_file)
           data$acm_rawdata <- raw_data_new
           data$acm_data <- acm_data_new
           data$event_data <- event_data_new
+          data$original_event_data <- event_data_new
 
           incProgress(0.8, detail = em_tr("Merging data..."))
-          data$merged_data <- mergeEventsData(data$acm_data, data$event_data)
+          data$merged_data <- merged
           data$display_source <- list(type = "upload", name = input$rawdatafile$name)
           data$data_description <- paste("Uploaded data from", input$rawdatafile$name)
           validation_state(list(ok = TRUE))
 
-          # Clear downstream results so stale predictions/AIC do not linger
-          # after a re-upload (best_fit_module gates on rv$model_aic).
+          # Clear downstream results after a valid data change.
           rv$total_prediction <- NULL
           rv$plot_time_data   <- NULL
           rv$summary_by_event <- NULL
@@ -443,6 +592,12 @@ data_process_module_server <- function(id, rv) {
 
           incProgress(0.4, detail = em_tr("Processing mortality data..."))
           acm_data_new <- read_mortality_sheet(file_path, input$builtinsheetname)
+          # Older bundled workbooks omit country identifiers.
+          country <- sub(":.*$", "", input$samplecountry)
+          iso3 <- c(Australia = "AUS", Japan = "JPN", "Republic of Korea" = "KOR",
+                    "New Zealand" = "NZL", Philippines = "PHL")
+          if (all(acm_data_new$COUNTRY == "Unspecified country")) acm_data_new$COUNTRY <- country
+          if (all(acm_data_new$ISO3 == "UNK")) acm_data_new$ISO3 <- unname(iso3[country])
 
           incProgress(0.6, detail = em_tr("Loading events data..."))
           event_data_new <- loadEventsData(file_path, input$builtineventsheetname)
@@ -461,13 +616,14 @@ data_process_module_server <- function(id, rv) {
             return(invisible(NULL))
           }
 
-          # Validation passed: commit, then merge.
+          merged <- mergeEventsData(acm_data_new, event_data_new)
           data$acm_rawdata <- raw_data_new
           data$acm_data <- acm_data_new
           data$event_data <- event_data_new
+          data$original_event_data <- event_data_new
 
           incProgress(0.8, detail = em_tr("Merging data..."))
-          data$merged_data <- mergeEventsData(data$acm_data, data$event_data)
+          data$merged_data <- merged
           data$source_note <- mortality_source_note(file_path)
           data$display_source <- list(type = "example", name = input$samplecountry)
           data$data_description <- paste("Built-in", input$samplecountry, "data")
@@ -495,148 +651,116 @@ data_process_module_server <- function(id, rv) {
       shinyjs::delay(2000, shinyjs::hide(ns("progress_builtin")))
     })
 
-    # Formatted preview tables (shared reactable helper).
-    output$ACM_table <- reactable::renderReactable({
-      req(data$merged_data)
-      make_preview_table(selected_mortality())
+    output$ACM_table <- renderDT({
+      if (is.null(data$merged_data)) {
+        return(em_datatable(
+          data.frame(Message = em_tr("No mortality data loaded yet")),
+          options = list(dom = "t"),
+          rownames = FALSE
+        ))
+      }
+      em_datatable(
+        selected_mortality(),
+        options = list(
+          pageLength = 10,
+          scrollX = TRUE,
+          autoWidth = FALSE,
+          scrollCollapse = TRUE,
+          dom = "Blfrtip",
+          buttons = list(list(extend = "copy", text = "Copy")),
+          columnDefs = list(list(className = "dt-center", targets = "_all"))
+        ),
+        rownames = FALSE,
+        extensions = "Buttons"
+      )
     })
 
-    # Show the tidy processed mortality data (real headers) instead of the
-    # headerless raw read that previously rendered as an anonymous X1..Xn grid.
-    output$raw_mortality_table <- reactable::renderReactable({
-      make_preview_table(data$acm_data, placeholder = "No mortality data loaded yet.")
+    output$raw_mortality_table <- renderDT({
+      if (is.null(data$acm_rawdata)) {
+        em_datatable(data.frame(Message = em_tr("No mortality data loaded yet")), options = list(dom = "t"), rownames = FALSE)
+      } else {
+        em_datatable(
+          data$acm_rawdata,
+          options = list(
+            pageLength = 10,
+            scrollX = TRUE,
+            autoWidth = FALSE,
+            scrollCollapse = TRUE,
+            dom = "Blfrtip",
+            buttons = list(list(extend = "copy", text = "Copy")),
+            columnDefs = list(list(className = "dt-center", targets = "_all"))
+          ),
+          rownames = FALSE,
+          extensions = "Buttons"
+        )
+      }
     })
 
-    output$events_table <- reactable::renderReactable({
-      make_preview_table(data$event_data, placeholder = "No events data loaded yet.")
+    output$events_table <- renderDT({
+      if (is.null(data$event_data)) {
+        em_datatable(data.frame(Message = em_tr("No events data loaded yet")), options = list(dom = "t"), rownames = FALSE)
+      } else {
+        em_datatable(
+          data$event_data,
+          options = list(
+            pageLength = 10,
+            scrollX = TRUE,
+            autoWidth = FALSE,
+            scrollCollapse = TRUE,
+            dom = "Blfrtip",
+            buttons = list(list(extend = "copy", text = "Copy")),
+            columnDefs = list(list(className = "dt-center", targets = "_all"))
+          ),
+          rownames = FALSE,
+          extensions = "Buttons"
+        )
+      }
     })
 
-    # Excel-format download handlers
     output$downloadMergedData <- downloadHandler(
-      filename = function() {
-        paste("Merged_Data_", format(Sys.Date(), "%Y-%m-%d"), ".xlsx", sep = "")
-      },
+      filename = function() paste0("Merged_Data_", format(Sys.Date(), "%Y-%m-%d"), ".xlsx"),
       content = function(file) {
-        req(data$merged_data)
+        req(selected_mortality())
         openxlsx::write.xlsx(selected_mortality(), file, rowNames = FALSE)
       }
     )
 
     output$downloadRawData <- downloadHandler(
-      filename = function() {
-        paste("Mortality_Data_", format(Sys.Date(), "%Y-%m-%d"), ".xlsx", sep = "")
-      },
+      filename = function() paste0("Raw_Mortality_Data_", format(Sys.Date(), "%Y-%m-%d"), ".xlsx"),
       content = function(file) {
-        req(data$acm_data)
-        openxlsx::write.xlsx(data$acm_data, file, rowNames = FALSE)
+        req(data$acm_rawdata)
+        openxlsx::write.xlsx(data$acm_rawdata, file, rowNames = FALSE)
       }
     )
 
     output$downloadEventsData <- downloadHandler(
-      filename = function() {
-        paste("Events_Data_", format(Sys.Date(), "%Y-%m-%d"), ".xlsx", sep = "")
-      },
+      filename = function() paste0("Events_Data_", format(Sys.Date(), "%Y-%m-%d"), ".xlsx"),
       content = function(file) {
         req(data$event_data)
         openxlsx::write.xlsx(data$event_data, file, rowNames = FALSE)
       }
     )
 
-    # --- Data health panel (replaces the old verbatim text dump) ------------
-    output$health_cards <- renderUI({
-      m <- health_metrics()
-      card <- function(value, label, warn = FALSE) {
-        bd <- if (warn) "#D55E00" else "#0072B2"
-        bg <- if (warn) "#fbece4" else "#f2f8fc"
-        div(style = paste0("border-left:4px solid ", bd, ";background:", bg,
-                           ";padding:7px 12px;margin-bottom:8px;border-radius:4px;"),
-            div(style = paste0("font-size:1.35em;font-weight:700;color:", bd, ";line-height:1.1;"), value),
-            div(style = "font-size:0.78em;color:#555;", em_label(label)))
-      }
-      tagList(
-        card(format(m$n_records, big.mark = ","), "Data rows"),
-        card(m$date_range, paste0("Date range · ", m$period_type)),
-        card(format(round(m$total_deaths), big.mark = ","), "Total deaths (national total)"),
-        card(if (is.na(m$n_events)) "–" else m$n_events, "Events annotated"),
-        card(paste0(m$n_missing, if (m$n_missing > 0) sprintf(" (%.1f%%)", m$pct_missing) else ""),
-             "Missing death counts", warn = m$n_missing > 0)
-      )
-    })
-
-    output$health_spark <- plotly::renderPlotly({
-      df <- national_total()
-      req(nrow(df) > 0)
-      weekly <- all(df$WM_IDENTIFIER == "Week")
-      s <- df %>%
-        group_by(YEAR, PERIOD) %>%
-        summarise(
-          # NA (a gap in the line) for fully-missing periods, not a dip to 0.
-          deaths = if (all(is.na(NO_DEATHS))) NA_real_ else sum(NO_DEATHS, na.rm = TRUE),
-          event = any(event_index != 0), .groups = "drop") %>%
-        arrange(YEAR, PERIOD) %>%
-        mutate(
-          t = row_number(),
-          lbl = paste0(YEAR, if (weekly) paste0(" W", sprintf("%02d", PERIOD)) else paste0(" ", month.abb[PERIOD]),
-                       ": ", format(round(deaths), big.mark = ","))
-        )
-      ev <- s[s$event, ]
-      p <- plotly::plot_ly(s, x = ~t, y = ~deaths, type = "scatter", mode = "lines",
-                           line = list(color = "#0072B2", width = 1.5),
-                           hoverinfo = "text", text = ~lbl, name = "Deaths")
-      if (nrow(ev) > 0) {
-        p <- plotly::add_trace(p, data = ev, x = ~t, y = ~deaths, type = "scatter", mode = "markers",
-                               marker = list(color = "#D55E00", size = 6),
-                               hoverinfo = "text", text = ~lbl, name = "Event period")
-      }
-      p %>%
-        plotly::layout(
-          margin = list(l = 40, r = 8, t = 6, b = 16), showlegend = FALSE,
-          xaxis = list(visible = FALSE),
-          yaxis = list(title = "", tickformat = ",d", zeroline = FALSE),
-          paper_bgcolor = "white", plot_bgcolor = "white",
-          font = list(family = "Source Sans Pro, Segoe UI, Arial, sans-serif")
-        ) %>%
-        plotly::config(displayModeBar = FALSE)
-    })
-
-    output$health_breakdown <- reactable::renderReactable({
-      df <- as.data.frame(selected_mortality())
-      # Guard on rows, not just non-NULL: req(df) passes on an empty data.frame
-      # (isTruthy treats a non-NULL list as truthy), which left `grp` as
-      # names(df)[1] = NA_character_ on a 0-column frame and crashed group_by().
-      req(is.data.frame(df), nrow(df) > 0)
-      # Breakdown by sex at the all-ages ("Total") level so subgroups are not
-      # double-counted.
-      if ("AGE_GROUP" %in% names(df) && "Total" %in% df$AGE_GROUP) df <- df[df$AGE_GROUP == "Total", ]
-      grp <- if ("SEX" %in% names(df)) "SEX" else names(df)[1]
-      tab <- df %>%
-        group_by(.data[[grp]]) %>%
-        summarise(Rows = n(),
-                  `Total deaths` = sum(NO_DEATHS, na.rm = TRUE),
-                  Mean = round(mean(NO_DEATHS, na.rm = TRUE)), .groups = "drop")
-      em_reactable(
-        tab, compact = TRUE, pagination = FALSE, sortable = FALSE, fullWidth = TRUE,
-        columns = list(
-          `Total deaths` = reactable::colDef(format = reactable::colFormat(separators = TRUE)),
-          Mean = reactable::colDef(format = reactable::colFormat(separators = TRUE))
-        ),
-        defaultColDef = reactable::colDef(headerStyle = list(background = "#f7f7f7"))
-      )
-    })
-
-    output$validation_panel <- renderUI({
-      vs <- validation_state()
-      if (is.null(vs)) return(NULL)
-      if (isTRUE(vs$ok)) {
-        div(class = "alert alert-success", style = "margin-top:10px;padding:8px 12px;",
-            icon("check-circle"), em_label(" Data validated and merged successfully."))
+    output$ACMsum <- renderPrint({
+      if (is.null(data$merged_data)) {
+        cat(em_tr("No data loaded yet."), "\n", sep = "")
       } else {
-        div(class = "alert alert-danger", style = "margin-top:10px;padding:8px 12px;white-space:pre-wrap;",
-            strong(em_label("Data validation failed:")), br(), em_validation_text(vs$msg))
+        selected <- selected_mortality()
+        cat(em_tr("Country:"), selected$COUNTRY[1], "\n", em_tr("Cause:"), selected$CAUSE[1], "\n", sep = " ")
+        cat(em_tr("Years:"), min(selected$YEAR), "-", max(selected$YEAR), "\n\n")
+        summary <- selected |>
+          group_by(AREA, SEX, AGE_GROUP) |>
+          summarise(
+            Periods = n(),
+            Missing = sum(is.na(NO_DEATHS)),
+            Recorded_deaths = if (all(is.na(NO_DEATHS))) NA_real_ else sum(NO_DEATHS, na.rm = TRUE),
+            .groups = "drop"
+          )
+        names(summary) <- em_tr(names(summary))
+        print(summary)
       }
     })
 
-    # Template download handler
     output$download_templates <- downloadHandler(
       filename = function() {
         if (identical(input$template_country, "Cause-specific monthly template")) return("Cause_specific_monthly_template.xlsx")

@@ -11,6 +11,18 @@ em_language <- function() {
   if (identical(domain$userData$em_language(), "zh-CN")) "zh-CN" else "en"
 }
 
+em_runs_in_browser <- function() {
+  grepl("emscripten", R.version$platform, fixed = TRUE)
+}
+
+em_browser_file_link <- function(file, name, mime, label) {
+  shiny::tags$a(
+    class = "btn btn-success btn-sm", download = name, icon("download"), em_label(label),
+    href = paste0("data:", mime, ";base64,", base64enc::base64encode(file)),
+    `data-em-file-link` = "true"
+  )
+}
+
 em_tr <- function(text, language = em_language()) {
   if (language == "en" || !length(text)) return(text)
   keys <- trimws(gsub("[[:space:]]+", " ", text))

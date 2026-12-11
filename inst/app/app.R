@@ -1,27 +1,24 @@
 # app.R
-# library(shiny)
 library(DT)
-library(openxlsx) # For reading Excel files
-library(lubridate) # For date processing
-library(dplyr) # For data operations (like distinct and left_join)
-library(ggplot2) # For plotting
-library(scales) # For formatting axis labels
-library(plotly) # For interactive plots
-library(ggrepel) # For labeling points in plots
-library(readxl) # For reading Excel files
-library(shinyjs)       # used by the About module
-library(RColorBrewer)  # palette for event blocks in plots
-library(shinycssloaders) # loading spinners on plot/table outputs
+library(openxlsx)
+library(lubridate)
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(plotly)
+library(ggrepel)
+library(readxl)
+library(shinyjs)
+library(RColorBrewer)
 
-# Working and data directories
 app_dir <- getwd()
 data_dir <- file.path(app_dir, "data")
 
-# Create the data directory on first run if it does not exist
 if (!dir.exists(data_dir)) {
   dir.create(data_dir, recursive = TRUE)
   message("Created data directory: ", data_dir)
 }
+
 
 # All application code is sourced into `app_env` -- the environment in which
 # app.R itself is evaluated -- and never into the global environment. CRAN
@@ -42,12 +39,10 @@ source_module <- function(path, force = FALSE) {
   invisible(TRUE)
 }
 
-# Note: date_midpoint() lives in modules/plot_prediction_module_new.R.
-
 source_module("modules/interface_language.R")
 source_module("modules/utils.R")
-source_module("modules/cause_data.R")
 source_module("modules/ACM_hist_new.R")
+source_module("modules/ACM_his_tr.R")
 source_module("modules/ACM_nb.R")
 source_module("modules/ACM_quasipoisson.R")
 source_module("modules/ACM_zip.R")
@@ -55,106 +50,97 @@ source_module("modules/data_process_module.R")
 source_module("modules/model_run_module.R")
 source_module("modules/model_summary_module.R")
 source_module("modules/report_module.R")
-
-# Lazy-load plot modules on first use.
-load_module <- function(module_name) {
-  loaded <- function(fn) exists(fn, envir = app_env, mode = "function", inherits = FALSE)
-  if (module_name == "plot_prediction" && !loaded("plot_prediction_module_ui")) {
-    source_module("modules/plot_prediction_module_new.R", force = TRUE)
-    message("Loaded plot_prediction_module_new.R")
-    return(TRUE)
-  } else if (module_name == "plot_event" && !loaded("plot_event_module_ui")) {
-    source_module("modules/plot_event_module_new.R", force = TRUE)
-    message("Loaded plot_event_module_new.R")
-    return(TRUE)
-  } else if (module_name == "plot_total" && !loaded("plot_total_module_ui")) {
-    source_module("modules/plot_total_module.R", force = TRUE)
-    message("Loaded plot_total_module.R")
-    return(TRUE)
-  }
-  return(FALSE)
-}
-
-# Non-plot module sources
+source_module("modules/plot_prediction_module_new.R")
+source_module("modules/plot_event_module_new.R")
+source_module("modules/plot_total_module.R")
 source_module("modules/about_module.R")
+source_module("modules/major_updates_module.R")
 source_module("modules/methods_module.R")
 source_module("modules/help_resources_module.R")
-source_module("modules/best_fit_module.R")
 
-# Month abbreviations must come out in English regardless of the user's
-# locale, so LC_TIME is switched for the duration of the call only. on.exit()
-# is registered immediately after the change so the user's locale is restored
-# even if the formatting below fails.
-week_start_labels <- function(year, period) {
-  original_locale <- Sys.getlocale("LC_TIME")
-  on.exit(suppressWarnings(Sys.setlocale("LC_TIME", original_locale)), add = TRUE)
-  suppressWarnings(Sys.setlocale("LC_TIME", "en_US.UTF-8"))
-  vapply(
-    seq_along(year),
-    function(i) format(get_week_start_date(year[i], period[i]), "%b-%d"),
-    character(1)
-  )
-}
-
-# Main UI: navbar layout with About as the landing page.
 ui <- navbarPage(
-  # title = "WPRO All Cause Mortality and Excess Mortality Calculator (2025)",
-  title = em_language_control(),
+  title = div(
+    class = "em-brand",
+    tags$img(
+      src = "WHO-WPRO_Logo_PMS_2925.png",
+      alt = "WHO Western Pacific Region",
+      class = "em-brand-logo"
+    ),
+    tags$span(class = "em-brand-divider"),
+    div(
+      class = "em-brand-text",
+      tags$span(class = "em-brand-title", "Excess Mortality Calculator"),
+      tags$span(class = "em-brand-sub", "All-Cause & Cause-Specific Surveillance")
+    )
+  ),
   id = "navbar",
   windowTitle = "WPRO All Cause Mortality and Excess Mortality Calculator (2025)",
   collapsible = TRUE,
 
-  # JavaScript that lets the server send navigation messages to the client
-  # and bubble nested tabsetPanel changes back as Shiny inputs.
-  header = tags$head(
-    em_language_head(),
-    tags$script(HTML("
-      Shiny.addCustomMessageHandler('navigateTab', function(tabName) {
-        $('a[data-value=\"' + tabName + '\"]').click();
-      });
+  header = tagList(
+    tags$head(
+      tags$link(rel = "stylesheet", type = "text/css", href = "style.css"),
+      em_language_head(),
+      if (em_runs_in_browser()) tags$script(src = "report-download.js"),
+      tags$script(HTML("
+        Shiny.addCustomMessageHandler('navigateTab', function(tabName) {
+          $('a[data-value=\"' + tabName + '\"]').click();
+        });
 
-      // Forward changes on nested tabsetPanels back to Shiny.
-      $(document).on('change', '.shiny-bound-input', function() {
-        if (this.id.indexOf('tabsetpanel') !== -1) {
-          Shiny.setInputValue(this.id + '_changed', new Date().getTime());
+        $(document).on('change', '.shiny-bound-input', function() {
+          if (this.id.indexOf('tabsetpanel') !== -1) {
+            Shiny.setInputValue(this.id + '_changed', new Date().getTime());
+          }
+        });
+      "))
+    ),
+    tags$span(id = "em-window-title", hidden = "hidden", "WPRO All Cause Mortality and Excess Mortality Calculator (2025)"),
+    em_language_control(),
+    tags$script(HTML("
+      (function() {
+        var langCtrl = document.getElementById('em-language-control');
+        var navCollapse = document.querySelector('.navbar .navbar-collapse') || document.querySelector('.navbar .container-fluid');
+        if (langCtrl && navCollapse) {
+          navCollapse.appendChild(langCtrl);
         }
-      });
-    "))
+      })();
+    ")),
+    div(class = "em-context-bar-wrap", uiOutput("global_context_bar"))
   ),
 
-  # About module serves as the landing page.
-  tabPanel("WPRO All Cause Mortality and Excess Mortality Calculator (2025)", about_module_ui("about_mod"), value = "tab1"),
+  tabPanel("Overview", about_module_ui("about_mod"), value = "tab1"),
   tabPanel(
-    "Data",
+    "1. Data",
+    value = "Data",
     useShinyjs(),
     data_process_module_ui("data_process_mod")
   ),
-  tabPanel("Model", model_run_module_ui("model_run_mod"), value = "tab3"),
-  tabPanel("Tables", model_summary_module_ui("model_summary_mod"), value = "tab4"),
-  tabPanel("Best Fit", best_fit_module_ui("best_fit_mod"), value = "tab_best_fit"),
-  tabPanel("Plots",
+  tabPanel("2. Model", model_run_module_ui("model_run_mod"), value = "tab3"),
+  tabPanel("3. Tables", model_summary_module_ui("model_summary_mod"), value = "tab4"),
+  tabPanel(
+    "4. Plots",
     value = "tab6",
     fluidRow(
       column(
         12,
-        # Conditional panels guide users to upload data and run a model
-        # before the plots are accessible.
         conditionalPanel(
           condition = "!output.has_merged_data",
           div(
-            style = "text-align: center; margin-top: 50px;",
-            h3("Data is not ready. Please process data first...", style = "color: #666;"),
-            actionButton("goto_data_tab", "Go to Data tab",
-              style = "margin-top: 20px; background-color: #337ab7; color: white;")
+            class = "em-empty-state",
+            div(class = "em-empty-icon", icon("database")),
+            h3("Data is not ready. Please process data first..."),
+            p("Import an Excel mortality workbook or load a built-in country dataset to unlock visualizations."),
+            actionButton("goto_data_tab", "Go to Data tab", class = "btn-primary")
           )
         ),
         conditionalPanel(
           condition = "output.has_merged_data && !output.has_prediction_data",
           div(
-            style = "text-align: center; margin-top: 50px;",
-            h3("Expected Death Data is not ready. Please run model first...", style = "color: #666;"),
-            actionButton("goto_model_tab", "Go to Model tab",
-              style = "margin-top: 20px; background-color: #337ab7; color: white;")
+            class = "em-empty-state",
+            div(class = "em-empty-icon", icon("sliders")),
+            h3("Expected Death Data is not ready. Please run model first..."),
+            p("Configure subgroups and fit at least one baseline model to compare recorded vs. expected mortality."),
+            actionButton("goto_model_tab", "Go to Model tab", class = "btn-primary")
           )
         ),
         conditionalPanel(
@@ -162,85 +148,133 @@ ui <- navbarPage(
           tabsetPanel(
             id = "plottabs",
             tabPanel(
-              "Model prediction results", br(),
-              uiOutput("plot_prediction_ui")
+              "Model prediction results",
+              plot_prediction_module_ui("plot_prediction_mod")
             ),
             tabPanel(
-              "Event-specific excess mortality", br(),
-              uiOutput("plot_event_ui"),
+              "Event-specific excess mortality",
+              plot_event_module_ui("plot_event_mod")
             ),
             tabPanel(
-              "Total excess mortality", br(),
-              uiOutput("plot_total_ui")
+              "Total excess mortality",
+              plot_total_module_ui("plot_total_mod")
             )
           )
         )
       )
     )
   ),
-  tabPanel("Report", report_module_ui("report_mod"), value = "tab5"),
-  tabPanel(
-    "Methods",
-    methods_module_ui("methods_mod")
-  ),
-  tabPanel(
-    "Help and Resources",
-    help_resources_module_ui("help_resources_mod")
-  ),
+  tabPanel("5. Report", report_module_ui("report_mod"), value = "tab5"),
+  tabPanel("Methods", methods_module_ui("methods_mod"), value = "Methods"),
+  tabPanel("Help and Resources", help_resources_module_ui("help_resources_mod"), value = "Help and Resources")
 )
 
-# Server
 ui <- em_ui(ui)
 
 server <- function(input, output, session) {
   session$userData$em_language <- reactive(input$ui_language)
-  # The app formats a lot of model output at default precision. Restore the
-  # user's own options() when the session ends so nothing leaks out of the app
-  # (the Shiny equivalent of an immediate on.exit(); the server function itself
-  # returns before any output is rendered, so a plain on.exit() would undo the
-  # setting too early).
-  old_options <- options(digits = 3)
-  session$onSessionEnded(function() options(old_options))
 
-  # Initialize reactive values shared across modules
+
   rv <- reactiveValues(
     acm_data = NULL,
     acm_rawdata = NULL,
     acm_temp = NULL,
     data_description = NULL,
+    merged_data = NULL,
     event_data = NULL,
     sheet_name = NULL,
-    merged_data = NULL,
     merged_data_ext = NULL,
     total_prediction = NULL,
     plot_time_data = NULL,
-    summary_by_event = NULL,
-    overall_summary = NULL,
     model_aic = NULL,
-    best_model = NULL
+    summary_by_event = NULL,
+    overall_summary = NULL
   )
+
+  # Global Context & Workflow Status Bar
+  output$global_context_bar <- renderUI({
+    has_data <- !is.null(rv$merged_data) && nrow(rv$merged_data) > 0
+    has_models <- !is.null(rv$overall_summary) && nrow(rv$overall_summary) > 0
+
+    if (!has_data) {
+      return(div(
+        class = "em-context-bar",
+        div(
+          class = "em-step-hint",
+          span(class = "em-step-dot", "1"),
+          span(em_label("Workflow: Select or upload mortality data -> Fit baseline models -> Compare excess mortality & export report."))
+        ),
+        div(
+          class = "em-context-actions",
+          actionButton("ctx_goto_data", em_label("Open Data Workspace"), class = "btn-default btn-xs")
+        )
+      ))
+    }
+
+    df <- rv$merged_data
+    country_lbl <- if (!is.null(rv$selected_country)) rv$selected_country else df$COUNTRY[1]
+    cause_lbl <- if (!is.null(rv$selected_cause)) rv$selected_cause else df$CAUSE[1]
+    freq_lbl <- if ("WM_IDENTIFIER" %in% names(df) && length(df$WM_IDENTIFIER) > 0) em_tr(df$WM_IDENTIFIER[1]) else ""
+    yr_span <- sprintf("%d–%d", min(df$YEAR, na.rm = TRUE), max(df$YEAR, na.rm = TRUE))
+    n_base <- sum(df$event_index == "0", na.rm = TRUE)
+
+    model_chip <- if (has_models) {
+      n_mod <- length(unique(rv$overall_summary$Model))
+      span(
+        class = "em-chip em-chip-success",
+        icon("check-circle"),
+        sprintf(em_tr("%d model(s) fitted"), n_mod)
+      )
+    } else {
+      span(
+        class = "em-chip em-chip-warn",
+        icon("clock"),
+        em_label("Models not run yet")
+      )
+    }
+
+    next_btn <- if (!has_models) {
+      actionButton("ctx_goto_model", em_label("Run Models ->"), class = "btn-primary btn-xs")
+    } else {
+      tagList(
+        actionButton("ctx_goto_plots", em_label("View Plots"), class = "btn-primary btn-xs"),
+        actionButton("ctx_goto_report", em_label("Export Report"), class = "btn-default btn-xs")
+      )
+    }
+
+    div(
+      class = "em-context-bar",
+      div(
+        class = "em-context-pills",
+        span(class = "em-chip em-chip-primary", icon("globe"), strong(em_tr(country_lbl))),
+        span(class = "em-chip", icon("heartbeat"), strong(em_tr(cause_lbl))),
+        span(class = "em-chip", icon("calendar"), paste0(yr_span, " · ", freq_lbl, " (", n_base, " ", em_tr("baseline rows"), ")")),
+        model_chip
+      ),
+      div(class = "em-context-actions", next_btn)
+    )
+  })
+
+  observeEvent(input$ctx_goto_data, {
+    updateNavbarPage(session, "navbar", selected = "Data")
+  })
+  observeEvent(input$ctx_goto_model, {
+    updateNavbarPage(session, "navbar", selected = "tab3")
+  })
+  observeEvent(input$ctx_goto_plots, {
+    updateNavbarPage(session, "navbar", selected = "tab6")
+  })
+  observeEvent(input$ctx_goto_report, {
+    updateNavbarPage(session, "navbar", selected = "tab5")
+  })
 
   about_module_server("about_mod", rv)
   data_process_module_server("data_process_mod", rv)
 
-  # When merged_data lands, derive merged_data_ext: the same data with
-  # synthetic single-series identifiers and a DATE_TO_SPECIFY_WEEK column
-  # for weekly inputs.
   observe({
-    if (!is.null(rv$merged_data)) {
-      message("Merged data is ready.")
-      rv_data <- prepare_mortality_model_input(rv$merged_data)
-
-      rv$merged_data_ext <- rv_data
-      # saveRDS(rv_data, "merged_data_ext.rds")
-      # openxlsx::write.xlsx(rv_data, file = "merged_data_ext.xlsx", rowNames = FALSE)
-    } else {
-      rv$merged_data_ext <- NULL
-    }
+    rv$merged_data_ext <- if (is.null(rv$merged_data)) NULL else prepare_mortality_model_input(rv$merged_data)
   })
 
-  # Model run module returns its results reactive so the parent can react
-  # to a completed model run if it ever needs to (currently only for logging).
   model_results <- model_run_module_server("model_run_mod", rv)
 
   observe({
@@ -251,85 +285,26 @@ server <- function(input, output, session) {
     }
   })
 
-  # Call the model summary module server
   model_summary_module_server("model_summary_mod", rv)
-
-  # Call the Best Fit module server
-  best_fit_module_server("best_fit_mod", rv)
-
-  # Call the report module server
   report_module_server("report_mod", rv)
 
-  # Plot modules are lazy-loaded on first tab visit. Load state is tracked
-  # so the matching server can be initialised once the UI is mounted.
-  module_loaded <- reactiveValues(
-    plot_prediction = FALSE,
-    plot_event = FALSE,
-    plot_total = FALSE
-  )
-
-  output$plot_prediction_ui <- renderUI({
-    load_module("plot_prediction")
-    module_loaded$plot_prediction <- TRUE
-    em_ui(plot_prediction_module_ui("plot_prediction_mod"))
-  })
-
-  observe({
-    req(module_loaded$plot_prediction)
-    load_module("plot_prediction")
-    plot_prediction_module_server("plot_prediction_mod", rv)
-  })
-
-  output$plot_event_ui <- renderUI({
-    load_module("plot_event")
-    module_loaded$plot_event <- TRUE
-    em_ui(plot_event_module_ui("plot_event_mod"))
-  })
-
-  observe({
-    req(module_loaded$plot_event)
-    load_module("plot_event")
-    plot_event_module_server("plot_event_mod", rv)
-  })
-
-  output$plot_total_ui <- renderUI({
-    load_module("plot_total")
-    module_loaded$plot_total <- TRUE
-    em_ui(plot_total_module_ui("plot_total_mod"))
-  })
-
-  observe({
-    req(module_loaded$plot_total)
-    load_module("plot_total")
-    plot_total_module_server("plot_total_mod", rv)
-  })
-
-  # Pre-load the matching plot module when its tab is selected.
-  observeEvent(input$plottabs, {
-    if (input$plottabs == "Model prediction results") {
-      load_module("plot_prediction")
-    } else if (input$plottabs == "Event-specific excess mortality") {
-      load_module("plot_event")
-    } else if (input$plottabs == "Total excess mortality") {
-      load_module("plot_total")
-    }
-  }, ignoreInit = FALSE)
+  plot_prediction_module_server("plot_prediction_mod", rv)
+  plot_event_module_server("plot_event_mod", rv)
+  plot_total_module_server("plot_total_mod", rv)
 
   methods_module_server("methods_mod", rv)
   help_resources_module_server("help_resources_mod", rv)
 
-  # Output flags drive the conditionalPanel logic on the Plots tab.
   output$has_merged_data <- reactive({
     !is.null(rv$merged_data)
   })
   outputOptions(output, "has_merged_data", suspendWhenHidden = FALSE)
 
   output$has_prediction_data <- reactive({
-    !is.null(rv$total_prediction)
+    is.data.frame(rv$total_prediction) && nrow(rv$total_prediction) > 0L
   })
   outputOptions(output, "has_prediction_data", suspendWhenHidden = FALSE)
 
-  # Cross-tab navigation buttons shown when prerequisite data is missing.
   observeEvent(input$goto_data_tab, {
     updateNavbarPage(session, "navbar", selected = "Data")
   })

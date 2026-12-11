@@ -16,8 +16,6 @@
   // Shiny/selectize own the option objects. Only update display labels on
   // marked selects, never the values sent to the model or an uploaded sheet.
   function refreshSelect(el) {
-    // On a remembered Chinese preference, let Selectize read the original
-    // English options first. Shiny emits shiny:bound after it initializes.
     if (!el.selectize && el.parentElement.querySelector("script[data-for]")) return;
     const dynamicFilter = el.closest("[data-em-select]");
     const allowed = dynamicFilter?.dataset.emSelect.split("|");
@@ -58,7 +56,10 @@
     }
   }
 
-  const englishTitle = () => document.querySelector("#navbar a[data-value='tab1'] [lang='en']")?.textContent;
+  const englishTitle = () =>
+    document.querySelector("#em-window-title [lang='en']")?.textContent ||
+    document.querySelector("#navbar a[data-value='tab1'] [lang='en']")?.textContent;
+
   function applyLanguage(lang) {
     root.lang = lang === "zh-CN" ? lang : "en";
     const picker = document.getElementById("ui_language");

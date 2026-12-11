@@ -71,8 +71,7 @@ fit_and_predict_nb <- function(patt_src, hist_src, l_period) {
         if (is.null(fit)) return(data.frame())
     }
 
-    # AIC for model comparison; some families (quasi) return NA, which is fine.
-    model_aic <- tryCatch(as.numeric(AIC(fit)), error = function(e) NA_real_)
+    model_aic <- count_fit_aic(fit, hist_src, "Negative binomial")
 
     # 模型预测
     estim <- mgcv::predict.gam(fit, newdata = src_pandemic, se.fit = TRUE)
@@ -193,10 +192,8 @@ fcn_nb <- function(src) {
         pull(patterns)
     n_pat <- length(patterns)
 
-    # Per-pattern results plus a parallel vector of AIC values for the
-    # Best Fit tab.
     results <- list()
-    aic_per_pattern <- numeric(0)
+    diagnostics <- list()
 
     for (j in 1:n_pat) {
         pattern <- patterns[j]
@@ -239,7 +236,7 @@ fcn_nb <- function(src) {
 
         if (nrow(result) > 0) {
             results[[j]] <- result
-            aic_per_pattern <- c(aic_per_pattern, model_results$aic)
+            diagnostics[as.character(j)] <- list(model_results$aic)
             message("Processed pattern: ", pattern, " (", nrow(result), " rows)")
         }
     }
@@ -256,8 +253,7 @@ fcn_nb <- function(src) {
     out_data <- process_model_results(out_data, "Negative Binomial")
 
     # Attach AIC summary across patterns for the Best Fit tab.
-    attr(out_data, "aic")             <- sum(aic_per_pattern, na.rm = TRUE)
-    attr(out_data, "aic_per_pattern") <- aic_per_pattern
+    attr(out_data, "count_aic") <- diagnostics
 
     end_time <- Sys.time()
     total_time <- difftime(end_time, start_time, units = "mins")

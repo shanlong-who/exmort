@@ -71,8 +71,7 @@ fit_and_predict_zip <- function(patt_src, hist_src, l_period, nys, DOM) {
         return(data.frame())
     }
 
-    # AIC for model comparison; ziP family has limited support so wrap defensively.
-    model_aic <- tryCatch(as.numeric(AIC(fit)), error = function(e) NA_real_)
+    model_aic <- count_fit_aic(fit, hist_src, if (family$family == "poisson") "Poisson fallback" else "Zero-inflated Poisson")
 
     # Prediction branch depends on which family ended up being used.
     if (family$family == "poisson") {
@@ -228,10 +227,8 @@ fcn_zip <- function(src) {
         pull(patterns)
     n_pat <- length(patterns)
 
-    # Per-pattern results plus a parallel vector of AIC values for the
-    # Best Fit tab.
     results <- list()
-    aic_per_pattern <- numeric(0)
+    diagnostics <- list()
 
     for (j in 1:n_pat) {
         pattern <- patterns[j]
@@ -276,7 +273,7 @@ fcn_zip <- function(src) {
 
         if (nrow(result) > 0) {
             results[[j]] <- result
-            aic_per_pattern <- c(aic_per_pattern, model_results$aic)
+            diagnostics[as.character(j)] <- list(model_results$aic)
             message("Processed pattern: ", pattern, " (", nrow(result), " rows)")
         }
     }
@@ -291,8 +288,7 @@ fcn_zip <- function(src) {
 
     out_data <- process_model_results(out_data, "Zero Inflated Poisson")
 
-    attr(out_data, "aic")             <- if (length(aic_per_pattern) > 0 && !all(is.na(aic_per_pattern))) sum(aic_per_pattern, na.rm = TRUE) else NA_real_
-    attr(out_data, "aic_per_pattern") <- aic_per_pattern
+    attr(out_data, "count_aic") <- diagnostics
 
     end_time <- Sys.time()
     total_time <- difftime(end_time, start_time, units = "mins")

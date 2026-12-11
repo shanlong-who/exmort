@@ -102,7 +102,7 @@ the data and event definition before adding more models.
 | Tab | What to examine |
 |---|---|
 | Tables | Observed deaths, expected deaths, excess deaths and P-scores for the selected groups and periods |
-| Best Fit | Available AIC values, subject to the comparability limits explained on that page |
+| Model diagnostics | AIC and Delta AIC for comparable count models, with an Excel download |
 | Plots | Expected and observed trajectories, event patterns and summaries |
 | Report | Filters, sections, preview and downloadable report |
 | Methods | Definitions and the methodology material shipped with the app |
@@ -148,12 +148,11 @@ check `rmarkdown::pandoc_available()` in your RStudio session.
 
 | Format | Additional requirement |
 |---|---|
-| HTML | No LaTeX installation |
-| Word (.docx) | The `officedown` package |
-| PDF | A LaTeX installation, such as TinyTeX |
+| HTML | Built in |
+| Word (.docx) | Built in |
+| PDF | Pandoc and XeLaTeX (for example from TinyTeX) |
 
 ```{r report-tools, eval=FALSE}
-install.packages("officedown")
 install.packages("tinytex")
 tinytex::install_tinytex()
 ```

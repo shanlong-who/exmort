@@ -1,154 +1,234 @@
-# --- 1. Libraries (shiny is loaded by app.R) ---
-# library(shiny)
-# library(shinyjs)
+# Overview / Landing Module (WHO WPRO Modern UI)
 
-# --- 2. Module UI ---
 about_module_ui <- function(id) {
   ns <- NS(id)
-  
-  tabPanel(
-    title = span(title = "About", id = ns("sWtitle")),
-    value = "tab1",
+
+  div(
+    class = "em-overview-page",
+
+    # Hero Section
+    div(
+      class = "em-hero",
+      div(class = "em-hero-eyebrow", icon("shield-alt"), span("WHO Western Pacific Region · Routine & Emergency Surveillance")),
+      h1("WPRO All-Cause & Excess Mortality Calculator"),
+      p(
+        "Initially developed by the ",
+        a("World Health Organization, Western Pacific Region", href = "https://www.who.int/westernpacific/", target = "_blank"),
+        " in collaboration with the ",
+        a("Department of Statistics at UCLA", href = "http://statistics.ucla.edu/", target = "_blank"),
+        ", this upgraded platform supports Member States in estimating expected baselines and excess deaths across epidemics, extreme weather events, and routine cause-specific surveillance."
+      ),
+      div(
+        class = "em-hero-actions",
+        actionButton(ns("startButton"), "Get Started", icon = icon("arrow-right"), class = "btn em-btn-hero-primary"),
+        actionButton(ns("methodsLinkBtn"), "Statistical Methods", icon = icon("book-open"), class = "btn em-btn-hero-ghost"),
+        actionButton(ns("citeButton"), "Citing the calculator", icon = icon("quote-left"), class = "btn em-btn-hero-ghost"),
+        actionButton(ns("aboutButton"), "About the calculator", class = "btn em-btn-hero-ghost active", style = "display:none;")
+      )
+    ),
+
+    # 4-Step Visual Workflow Strip
+    div(
+      class = "em-workflow-grid",
+      div(
+        class = "em-step-card",
+        div(class = "em-step-num", "01"),
+        h4("Import & Validate Data"),
+        p("Upload weekly or monthly Excel templates—or explore built-in national and cause-specific official datasets.")
+      ),
+      div(
+        class = "em-step-card",
+        div(class = "em-step-num", "02"),
+        h4("Define Baseline & Events"),
+        p("Inspect baseline completeness visually and customize incident windows for any epidemic or health event.")
+      ),
+      div(
+        class = "em-step-card",
+        div(class = "em-step-num", "03"),
+        h4("Fit Statistical Models"),
+        p("Compare Historical Average, Negative Binomial GAM, Quasi-Poisson, ZIP, Trend, and ARIMA baselines.")
+      ),
+      div(
+        class = "em-step-card",
+        div(class = "em-step-num", "04"),
+        h4("Visualize & Export Report"),
+        p("Examine interactive counterfactual trajectories, P-scores, subgroup tables, and export standalone reports.")
+      )
+    ),
+
+    major_updates_module_ui(ns("major_updates")),
+
+    # Main Content Grid
     fluidRow(
       column(
-        2,
-        actionButton(ns("aboutButton"), "About the calculator", class = "btn active", width = "80%"), br(),
-        actionButton(ns("citeButton"), "Citing the calculator", class = "btn", width = "80%"), br(),
-        actionButton(ns("startButton"), "Get Started", class = "btn btn-primary")
-      ),
-      column(
-        6,
-        style = "padding: 0 30px 0 0;",
+        8,
         div(
           id = ns("aboutbox"),
-          p("Welcome to the", strong("WHO WPRO All Cause Mortality/Excess Mortality online-calculator"), "!"),
-          p(
-            "This calculator was initially developed by the",
-            a(
-              'World Health Organization, Western Pacific Region',
-              href = 'https://www.who.int/westernpacific/',
-              target = '_blank'
-            ),
-            "in collaboration with the",
-            a(
-              'Department of Statistics at UCLA',
-              href = 'http://statistics.ucla.edu/',
-              target = '_blank'
-            ),
-            "in 2022 to assess pandemic related mortality trends. Member States have seen great value in extending its use beyond the pandemic for routine mortality surveillance. In responding to this need, WHO WPRO has enhanced this tool and the current version (2025) is a substantially upgraded release, based on feedback from Member States and evolving needs." 
-          ), 
-          p("The current version now offers:"),
-          tags$ul(
-            tags$li("Flexible application beyond COVID-19: Users can define any event period of interest—such as epidemics, natural disasters, or major health interventions—to analyze mortality impacts."),
-            tags$li("Multiple statistical models: In addition to Negative Binomial Regression and 5-year historical average, the tool now includes ARIMA, Poisson regression, and linear models to improve robustness."),
-            tags$li("Subnational analysis: Users can upload data at provincial or district levels for localized assessments."),
-            tags$li("Improved speed and performance through parallel computation and optimized R scripts."),
-            tags$li("Interactive visualizations and customized report generation in PDF and HTML formats."),
-            tags$li("User-led data processing: All calculations are done locally in the browser or offline environment. No data is shared with WHO unless users choose to do so, preserving privacy and data sovereignty.")
-          ),
-          p("This calculator aims to strengthen country capacity for multi-source surveillance, risk assessment, and policy dialogue. It can be used by technical staff in Ministries of Health, national statistics offices, and academic institutions."), 
-          p("Please share your reports on bugs/comments/suggestions through our", a('GitHub site,',
-                                                   href = 'https://github.com/WorldHealthOrganization/ACMCalculator',
-                                                   target = '_blank'),
-            "or by email to us (see", actionLink(ns("helpLink"), "Help"), "tab)."),
-          p("This web application",
-            "is written with the Shiny framework and development is via GitHub.  More information",
-            "on Shiny and our GitHub repository can be found in the",
-            "resource links on the right."), 
-          p("The development of the updated ACM/EM Calculator was supported by a voluntary contribution from the Government of the Republic of Korea, through its Ministry of Health and Welfare.")
-        ),
-        div(
-          id = ns("citebox"),
-          tabsetPanel(
-            tabPanel(
-              "BibTeX",
-              p(strong("ACMCalculator")),
-              tags$pre(id = ns('scitation'), '@Manual{handcock:ACMCalculator,
-                  title = {ACMCalculator: Software tools for the Statistical Analysis of Excess Mortality from All Cause Mortality Data
-                  author = {Mark S. Handcock},
-                  year = {2021},
-                  address = {Los Angeles, CA},
-                  url = {http://hpmrg.org/}
-                }'),
-              p(strong("ACMCalculator")),
-              tags$pre(id = ns('swcitation'), "@Manual{beylerian:ACMCalculator,
-                  title = {\\pkg{ACMCalculator}: A Graphical User Interface for Analyzing Excess Mortality from All Cause Mortality Data},
-                  author = {Mark S. Handcock},
-                  year = {2021},
-                  note = {\\proglang{R}~package version~0.1},
-                  address = {Los Angeles, CA},
-                  url = {https://cran.r-project.org/web/packages/WPROACM/}
-                }")
-            ),
-            tabPanel(
-              "Other",
-              p(strong("ACMCalculator")),
-              tags$pre("Mark S. Handcock (2021). ACMCalculator: A Graphical User Interface for Analyzing Excess Mortality from All Cause Mortality Data. URL http://hpmrg.org"),
-              p(strong("ACMCalculator")),
-              tags$pre("Mark S. Handcock (2021).
-                ACMCalculator: A Graphical User Interface for Analyzing Excess Mortality from All Cause Mortality Data.")
+          class = "em-card",
+          div(
+            class = "em-card-header",
+            div(
+              h3(class = "em-card-title", icon("layer-group"), "Key Capabilities"),
+              p(class = "em-card-subtitle", "Designed for Ministries of Health, national statistics offices, and public health researchers.")
             )
           ),
-          p('If you use ACMCalculator, please cite it')
+          div(
+            class = "em-feature-grid",
+            div(
+              class = "em-feature-item",
+              div(class = "em-feature-icon", icon("calendar-check")),
+              p(strong("Flexible Event Windows"), " — Define single or multiple event periods (pandemics, heatwaves, seasonal influenza, or interventions) against pre-event baselines.")
+            ),
+            div(
+              class = "em-feature-item",
+              div(class = "em-feature-icon", icon("chart-line")),
+              p(strong("Model comparison"), " — Compare excess mortality estimates from different models using the same event periods.")
+            ),
+            div(
+              class = "em-feature-item",
+              div(class = "em-feature-icon", icon("heartbeat")),
+              p(strong("All-Cause & Cause-Specific"), " — Supports national, subnational (provincial/district), age-sex stratified, and monthly cause-of-death surveillance.")
+            ),
+            div(
+              class = "em-feature-item",
+              div(class = "em-feature-icon", icon("lock")),
+              p(strong("Where data is processed"), " — The R package and Shinylive process data on your device. The shinyapps.io version processes uploaded workbooks on a remote server.")
+            ),
+            div(
+              class = "em-feature-item",
+              div(class = "em-feature-icon", icon("chart-bar")),
+              p(strong("Publication-Ready Visuals"), " — Interactive Plotly time-series ribbons, event-specific comparisons, and vector PDF chart exports.")
+            ),
+            div(
+              class = "em-feature-item",
+              div(class = "em-feature-icon", icon("file-alt")),
+              p(strong("Automated Reporting"), " — Generate structured HTML analytical summaries combining executive tables, confidence/prediction intervals, and figures.")
+            )
+          )
+        ),
+
+        # Citation Panel (Toggled via Citing button)
+        shinyjs::hidden(
+          div(
+            id = ns("citebox"),
+            class = "em-card",
+            div(
+              class = "em-card-header",
+              div(
+                h3(class = "em-card-title", icon("quote-left"), "Citing the calculator"),
+                p(class = "em-card-subtitle", "If you use ACMCalculator in surveillance bulletins or publications, please cite:")
+              ),
+              actionButton(ns("closeCiteBtn"), "Back to Overview", class = "btn-default btn-sm")
+            ),
+            tabsetPanel(
+              tabPanel(
+                "BibTeX",
+                br(),
+                p(strong("ACMCalculator Core Methodology")),
+                tags$pre(id = ns("scitation"), '@Manual{handcock:ACMCalculator,
+  title = {ACMCalculator: Software tools for the Statistical Analysis of Excess Mortality from All Cause Mortality Data},
+  author = {Mark S. Handcock},
+  year = {2021},
+  address = {Los Angeles, CA},
+  url = {http://hpmrg.org/}
+}'),
+                p(strong("ACMCalculator Graphical Interface")),
+                tags$pre(id = ns("swcitation"), '@Manual{beylerian:ACMCalculator,
+  title = {\\pkg{ACMCalculator}: A Graphical User Interface for Analyzing Excess Mortality from All Cause Mortality Data},
+  author = {Mark S. Handcock},
+  year = {2021},
+  note = {\\proglang{R}~package version~0.1},
+  address = {Los Angeles, CA},
+  url = {https://cran.r-project.org/web/packages/WPROACM/}
+}')
+              ),
+              tabPanel(
+                "Other",
+                br(),
+                tags$pre("Mark S. Handcock (2021). ACMCalculator: Software tools for the Statistical Analysis of Excess Mortality from All Cause Mortality Data. URL http://hpmrg.org"),
+                tags$pre("WHO Regional Office for the Western Pacific (2025). WPRO All-Cause and Excess Mortality Calculator. https://github.com/WorldHealthOrganization/ACMCalculator")
+              )
+            )
+          )
         )
       ),
+
       column(
         4,
-        wellPanel(
-          h5(tags$u('Resources')),
-          div(a("The calculator on GitHub", href = "https://github.com/WorldHealthOrganization/ACMCalculator",
-                target = "_blank")),
-          div(a("WPRO all-cause mortality dashboard", href = "https://lynx.wpro.who.int/viz/allcausedeath.asp",
-                target = "_blank")),
-          div(a("Shiny: a web application framework for R", href = "http://shiny.rstudio.com/",
-                target = "_blank"))
+        div(
+          class = "em-card",
+          div(
+            class = "em-card-header",
+            h3(class = "em-card-title", icon("compass"), "Resources & Support")
+          ),
+          tags$ul(
+            style = "list-style: none; padding-left: 0; margin-bottom: 16px;",
+            tags$li(
+              style = "padding: 8px 0; border-bottom: 1px solid #F1F5F9;",
+              icon("chart-area", style = "color:#009ADE; margin-right:8px;"),
+              a("WPRO all-cause mortality dashboard", href = "https://lynx.wpro.who.int/viz/allcausedeath.asp", target = "_blank")
+            ),
+            tags$li(
+              style = "padding: 8px 0; border-bottom: 1px solid #F1F5F9;",
+              icon("github", style = "color:#00205C; margin-right:8px;"),
+              a("The calculator on GitHub", href = "https://github.com/WorldHealthOrganization/ACMCalculator", target = "_blank")
+            ),
+            tags$li(
+              style = "padding: 8px 0; border-bottom: 1px solid #F1F5F9;",
+              icon("life-ring", style = "color:#009ADE; margin-right:8px;"),
+              actionLink(ns("helpLink"), "User Guide & Help Documentation")
+            ),
+            tags$li(
+              style = "padding: 8px 0;",
+              icon("code", style = "color:#64748B; margin-right:8px;"),
+              a("Shiny: a web application framework for R", href = "https://shiny.posit.co/", target = "_blank")
+            )
+          ),
+          div(
+            class = "em-card-subtle",
+            p(
+              style = "margin: 0; font-size: 12.5px; color: #475569;",
+              strong("Acknowledgement: "),
+              "The development of the updated ACM/EM Calculator was supported by a voluntary contribution from the Government of the Republic of Korea, through its Ministry of Health and Welfare."
+            )
+          )
         )
       )
     )
   )
 }
 
-# --- 3. Module server ---
 about_module_server <- function(id, rv) {
   moduleServer(id, function(input, output, session) {
-    ns <- session$ns
-
-    # Hide the citation panel on first render.
-    observe({
-      shinyjs::hide(id = "citebox")
-    })
-
-    # Reactive store for navigation requests fired from the landing page.
-    nav_request <- reactiveVal(NULL)
-
-    # Get Started button -> Data tab.
     observeEvent(input$startButton, {
       session$sendCustomMessage(type = "navigateTab", message = "Data")
     })
 
-    # Get Started inline link -> Data tab.
     observeEvent(input$startButtonLink, {
       session$sendCustomMessage(type = "navigateTab", message = "Data")
     })
 
-    # Help link -> Help and Resources tab.
+    observeEvent(input$methodsLinkBtn, {
+      session$sendCustomMessage(type = "navigateTab", message = "Methods")
+    })
+
     observeEvent(input$helpLink, {
       session$sendCustomMessage(type = "navigateTab", message = "Help and Resources")
     })
 
-    # Toggle About / Cite panels on the landing page.
     observeEvent(input$aboutButton, {
-      shinyjs::addClass(id = "aboutButton", class = "active")
-      shinyjs::removeClass(id = "citeButton", class = "active")
       shinyjs::show(id = "aboutbox")
       shinyjs::hide(id = "citebox")
     })
-    
+
+    observeEvent(input$closeCiteBtn, {
+      shinyjs::show(id = "aboutbox")
+      shinyjs::hide(id = "citebox")
+    })
+
     observeEvent(input$citeButton, {
-      shinyjs::removeClass(id = "aboutButton", class = "active")
-      shinyjs::addClass(id = "citeButton", class = "active")
-      shinyjs::hide(id = "aboutbox")
-      shinyjs::show(id = "citebox")
+      shinyjs::toggle(id = "citebox")
+      shinyjs::toggle(id = "aboutbox")
     })
   })
 }
