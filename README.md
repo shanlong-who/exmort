@@ -73,11 +73,11 @@ Install from [CRAN](https://cran.r-project.org/package=exmort):
 install.packages("exmort")
 ```
 
-Development version from GitHub:
+Install the 0.2.0 GitHub release:
 
 ``` r
 # install.packages("remotes")
-remotes::install_github("shanlong-who/exmort")
+remotes::install_github("shanlong-who/exmort@v0.2.0")
 ```
 
 ## Usage

@@ -93,7 +93,7 @@ help_resources_module_ui <- function(id) {
             class = "em-accordion-body",
             h4("Local R package (offline after setup)"),
             p("Install the package from CRAN once with an internet connection. Then run the app from the RStudio console. Your data is processed on your computer."),
-            tags$pre(tags$code('install.packages("exmort")\nexmort::run_app()')),
+            tags$pre('install.packages("exmort")\nexmort::run_app()', .noWS = c("after-begin", "before-end")),
             p(a("exmort package on CRAN", href = "https://cran.r-project.org/package=exmort", target = "_blank", rel = "noopener")),
             h4("Shinylive (runs in your browser)"),
             p("The first visit downloads the R runtime and app files. Your data is processed in the browser on your device."),

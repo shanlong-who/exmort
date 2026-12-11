@@ -1,13 +1,13 @@
 major_updates_module_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tags$details(id = ns("history"), class = "em-card",
-    shiny::tags$summary(em_label("Major updates")),
+    shiny::tags$summary(em_label("Major updates"), " · exmort 0.2.0"),
     shiny::tags$dl(
-      shiny::tags$dt(em_label("Western Pacific data and custom age groups")),
+      shiny::tags$dt("0.2.0 · ", em_label("Western Pacific data and custom age groups")),
       shiny::tags$dd(em_label("Explore 10 default national datasets, two supplementary series and sources for 28 countries. Combine compatible age bands before fitting a model.")),
-      shiny::tags$dt(em_label("Model comparison and report downloads")),
+      shiny::tags$dt("0.2.0 · ", em_label("Model comparison and report downloads")),
       shiny::tags$dd(em_label("Compare baselines and event plots, download model AIC in Excel and export reports in Word, HTML or PDF.")),
-      shiny::tags$dt(em_label("Cause-specific mortality and language selection")),
+      shiny::tags$dt("0.1.2 · ", em_label("Cause-specific mortality and language selection")),
       shiny::tags$dd(em_label("Analyse monthly deaths by cause for Australia and the Philippines, and switch between English and Simplified Chinese."))
     )
   )

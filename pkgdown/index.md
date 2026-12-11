@@ -37,12 +37,13 @@
 
 <section class="em-install" aria-labelledby="run-in-r">
 <div><h2 id="run-in-r">Run exmort in RStudio</h2>
-<p>Install the CRAN release once. Then launch the calculator from the RStudio console whenever you need it.</p>
+<p>Install the 0.2.0 GitHub release once. Then launch the calculator from the RStudio console whenever you need it.</p>
 <div class="em-links"><a href="https://cran.r-project.org/package=exmort">CRAN package</a><a href="reference/run_app.html">Function reference</a></div></div>
 <div class="em-code">
 
 ```r
-install.packages("exmort")
+install.packages("remotes")
+remotes::install_github("shanlong-who/exmort@v0.2.0")
 
 library(exmort)
 run_app()
@@ -51,8 +52,14 @@ run_app()
 </div>
 </section>
 
+<section class="em-cause" aria-labelledby="public-data">
+<div><p class="em-kicker">New in exmort 0.2.0</p>
+<h2 id="public-data">Western Pacific data and custom age groups</h2></div>
+<div><p>Choose from ten default national datasets and two supplementary series, check sources for 28 countries and combine compatible age bands before fitting a baseline.</p></div>
+</section>
+
 <section class="em-cause" aria-labelledby="by-cause">
-<div><p class="em-kicker">New in exmort 0.1.2</p>
+<div><p class="em-kicker">Introduced in exmort 0.1.2</p>
 <h2 id="by-cause">Explore mortality by cause</h2></div>
 <div><p>Select a country and cause from the Australian or Philippine monthly workbooks. Compare historical-average and negative-binomial baselines. The Philippine example compares 2024 with 2019–2023, a period that includes pandemic years.</p>
 <p>The historical-average prediction interval included 55% of held-out monthly counts in Australia and 53% in the Philippines. Negative-binomial coverage was 97% and 87%, respectively. Check local performance before using intervals for alerts.</p>
