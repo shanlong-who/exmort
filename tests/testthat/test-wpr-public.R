@@ -59,6 +59,23 @@ test_that("historical sources retain coverage and are excluded from the data men
   }
 })
 
+test_that("a supplementary collection selected during startup populates the country menu", {
+  withr::local_dir(exmort_app_dir())
+  app <- app_module_env("data_process_module.R")
+  rv <- shiny::reactiveValues()
+  mock <- shiny::MockShinySession$new()
+  messages <- list()
+  mock$sendInputMessage <- function(inputId, message) {
+    if (endsWith(inputId, "samplecountry")) messages <<- append(messages, list(message))
+  }
+  shiny::testServer(app$data_process_module_server, args = list(rv = rv), session = mock, {
+    session$setInputs(dataset_collection = "Supplementary")
+    expect_length(messages, 1L)
+    expect_match(as.character(messages[[1]]$options), "Niue")
+    expect_match(as.character(messages[[1]]$options), "Indonesia")
+  })
+})
+
 test_that("dated datasets load through the Shiny built-in selector", {
   withr::local_dir(exmort_app_dir())
   app <- app_module_env("data_process_module.R")

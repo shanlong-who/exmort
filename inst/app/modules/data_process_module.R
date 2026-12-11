@@ -11,6 +11,20 @@ source_module("modules/utils.R")
 source_module("modules/data_validation.R")
 source_module("modules/cause_data.R")
 
+country_catalog_ui <- function(id) {
+  catalog <- wpr_app_catalog()
+  tags$div(id = id, style = "max-height: 26rem; overflow: auto;",
+    tags$table(class = "table table-condensed",
+      tags$thead(tags$tr(lapply(c("Country", "Collection", "Verified coverage", "Source"),
+        function(label) tags$th(em_label(label))))),
+      tags$tbody(lapply(seq_len(nrow(catalog)), function(i) {
+        row <- catalog[i, ]
+        dates <- if (is.na(row$First)) em_label("No verified monthly series") else paste(row$First, row$Last, sep = " – ")
+        tags$tr(tags$td(row$Country), tags$td(em_label(row$Collection)), tags$td(dates),
+                tags$td(tags$a(href = row$Source, target = "_blank", rel = "noopener noreferrer", em_label("Source"))))
+      }))))
+}
+
 data_process_module_ui <- function(id) {
   ns <- NS(id)
   fluidPage(
@@ -64,7 +78,7 @@ data_process_module_ui <- function(id) {
               choices = c("Choose a dataset" = "", names(builtin_mortality_registry("Default")))
             ),
             tags$details(tags$summary(em_label("Sources for all 28 countries")),
-                        uiOutput(ns("country_catalog"))),
+                        country_catalog_ui(ns("country_catalog"))),
             uiOutput(ns("selectbuiltinsheet")),
             uiOutput(ns("selectbuiltineventsheet")),
             actionButton(ns("loadBuiltinEvents"), "Merge Built-in Data", icon = icon("play"), class = "btn-primary btn-block"),
@@ -171,22 +185,10 @@ data_process_module_server <- function(id, rv) {
 
     observeEvent(input$dataset_collection, {
       choices <- names(builtin_mortality_registry(input$dataset_collection))
+      selected <- input$samplecountry
+      if (!isTRUE(selected %in% choices)) selected <- ""
       updateSelectizeInput(session, "samplecountry",
-        choices = c(stats::setNames("", em_tr("Choose a dataset")), choices), selected = "")
-    }, ignoreInit = TRUE)
-
-    output$country_catalog <- renderUI({
-      catalog <- wpr_app_catalog()
-      tags$div(style = "max-height: 26rem; overflow: auto;",
-        tags$table(class = "table table-condensed",
-          tags$thead(tags$tr(lapply(c("Country", "Collection", "Verified coverage", "Source"),
-            function(label) tags$th(em_label(label))))),
-          tags$tbody(lapply(seq_len(nrow(catalog)), function(i) {
-            row <- catalog[i, ]
-            dates <- if (is.na(row$First)) em_label("No verified monthly series") else paste(row$First, row$Last, sep = " – ")
-            tags$tr(tags$td(row$Country), tags$td(em_label(row$Collection)), tags$td(dates),
-                    tags$td(tags$a(href = row$Source, target = "_blank", rel = "noopener noreferrer", em_label("Source"))))
-          }))))
+        choices = c(stats::setNames("", em_tr("Choose a dataset")), choices), selected = selected)
     })
 
     data <- reactiveValues(
