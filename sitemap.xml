@@ -25,6 +25,9 @@
     <loc>https://shanlong-who.github.io/exmort/news/index.html</loc>
   </url>
   <url>
+    <loc>https://shanlong-who.github.io/exmort/reference/aggregate_age_groups.html</loc>
+  </url>
+  <url>
     <loc>https://shanlong-who.github.io/exmort/reference/exmort-package.html</loc>
   </url>
   <url>
@@ -32,6 +35,9 @@
   </url>
   <url>
     <loc>https://shanlong-who.github.io/exmort/reference/run_app.html</loc>
+  </url>
+  <url>
+    <loc>https://shanlong-who.github.io/exmort/reference/wpr_mortality_catalog.html</loc>
   </url>
   <url>
     <loc>https://shanlong-who.github.io/exmort/zh/</loc>

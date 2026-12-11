@@ -1,6 +1,33 @@
 # Changelog
 
+## exmort 0.1.2.9000
+
+- Add 10 default national monthly datasets, two supplementary series, a
+  28-country source catalogue, and the offline functions
+  [`wpr_mortality_catalog()`](https://shanlong-who.github.io/exmort/reference/wpr_mortality_catalog.md)
+  and
+  [`wpr_mortality_data()`](https://shanlong-who.github.io/exmort/reference/wpr_mortality_catalog.md).
+  Updated Japan data include official totals and deaths of unknown age.
+
+- Show major changes on the calculator overview in English and
+  Simplified Chinese.
+
+- Combine exact, non-overlapping age bands before fitting. The model tab
+  and
+  [`aggregate_age_groups()`](https://shanlong-who.github.io/exmort/reference/aggregate_age_groups.md)
+  check coverage and preserve missing denominators. Reported and
+  reconstructed all-ages series carry distinct labels.
+
+- Synchronise the bundled application with the online calculator,
+  including the event editor, historical-average and trend model, model
+  diagnostics, and plots.
+
+- Export the report as HTML, Word, or PDF and download model AIC
+  diagnostics as an Excel workbook.
+
 ## exmort 0.1.2
+
+CRAN release: 2026-11-26
 
 - Added an English and Simplified Chinese interface with an in-session
   language selector.

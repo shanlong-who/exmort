@@ -22,7 +22,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">exmort</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,7 +62,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Choosing models and interpreting excess mortality</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/shanlong-who/exmort/blob/v0.1.2/vignettes/models-and-interpretation.Rmd" class="external-link"><code>vignettes/models-and-interpretation.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/shanlong-who/exmort/blob/main/vignettes/models-and-interpretation.Rmd" class="external-link"><code>vignettes/models-and-interpretation.Rmd</code></a></small>
       <div class="d-none name"><code>models-and-interpretation.Rmd</code></div>
     </div>
 
@@ -205,7 +205,7 @@ Consider:</p>
 <div class="section level2">
 <h2 id="the-model-menu">The model menu<a class="anchor" aria-label="anchor" href="#the-model-menu"></a>
 </h2>
-<p>The <strong>Model</strong> tab offers seven model families.
+<p>The <strong>Model</strong> tab offers eight model families.
 Historical Average and Negative Binomial Regression are selected by
 default.</p>
 <table class="table">
@@ -227,34 +227,39 @@ default.</p>
 change</td>
 </tr>
 <tr class="even">
+<td>Historical Average and Trend Model</td>
+<td>Historical average with a linear time trend</td>
+<td>Sensitivity to the fitted trend and the baseline period</td>
+</tr>
+<tr class="odd">
 <td>Negative Binomial Regression</td>
 <td>A count model allowing overdispersion, with trend and seasonal
 terms</td>
 <td>Trend extrapolation, baseline length and dispersion</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Quasi-Poisson Model</td>
 <td>A Poisson mean model with an estimated dispersion factor</td>
 <td>Mean structure and uncertainty; a proper likelihood AIC is
 unavailable</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Zero Inflated Poisson Model</td>
 <td>Separate zero and count components</td>
 <td>Whether excess zeros have a substantive explanation</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>ARIMA/SARIMA Model</td>
 <td>Time dependence and, where selected by the model, seasonality</td>
 <td>Regular time spacing, complete coverage and forecast behaviour</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>GAM Spline Model</td>
 <td>Smooth trend and cyclic seasonal terms in a negative-binomial
 GAM</td>
 <td>Sensitivity of the smooth trend and its extrapolation</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Karlinsky-Kobak Model</td>
 <td>Period-of-year effects with a linear year trend</td>
 <td>Whether a linear trend and the baseline’s seasonal pattern remain
@@ -268,13 +273,14 @@ models to answer a specific sensitivity question, rather than assuming
 that more models automatically make the estimate stronger.</p>
 </div>
 <div class="section level2">
-<h2 id="use-the-best-fit-tab-carefully">Use the Best Fit tab carefully<a class="anchor" aria-label="anchor" href="#use-the-best-fit-tab-carefully"></a>
+<h2 id="compare-count-models-using-aic">Compare count models using AIC<a class="anchor" aria-label="anchor" href="#compare-count-models-using-aic"></a>
 </h2>
-<p><strong>Best Fit</strong> displays AIC values when the app considers
-them comparable. Historical Average, Quasi-Poisson, ARIMA/SARIMA and
-Karlinsky-Kobak are excluded from the count-model AIC comparison in the
-current code. Available count-model AIC values can include Negative
-Binomial, Zero Inflated Poisson and GAM results.</p>
+<p>The <strong>Model</strong> tab displays available AIC values and
+offers an Excel download. Historical Average, Historical Average and
+Trend, Quasi-Poisson, ARIMA/SARIMA and Karlinsky-Kobak are excluded from
+the count-model AIC comparison in the current code. Available
+count-model AIC values can include Negative Binomial, Zero Inflated
+Poisson and GAM results.</p>
 <p>Compare AIC only when models use the same response, observations and
 compatible likelihoods. A lower value describes a better balance of
 in-sample fit and complexity among that comparison set. It does not
@@ -326,7 +332,7 @@ groups and models, processed data, result tables and report. State
 whether the data are provisional and record their extraction date.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/packageDescription.html" class="external-link">packageVersion</a></span><span class="op">(</span><span class="st">"exmort"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] '0.1.2'</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] '0.1.2.9000'</span></span></code></pre></div>
 <p>The <strong>Methods</strong> tab includes the methodology PDF shipped
 with the app. For the Karlinsky-Kobak approach, see <a href="https://doi.org/10.7554/eLife.69336" class="external-link">Karlinsky and Kobak (2021),
 Tracking excess mortality across countries during the COVID-19 pandemic

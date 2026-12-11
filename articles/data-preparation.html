@@ -22,7 +22,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">exmort</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -62,7 +62,7 @@
       <img src="../logo.png" class="logo" alt=""><h1>Preparing mortality data and event calendars</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/shanlong-who/exmort/blob/v0.1.2/vignettes/data-preparation.Rmd" class="external-link"><code>vignettes/data-preparation.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/shanlong-who/exmort/blob/main/vignettes/data-preparation.Rmd" class="external-link"><code>vignettes/data-preparation.Rmd</code></a></small>
       <div class="d-none name"><code>data-preparation.Rmd</code></div>
     </div>
 
@@ -355,6 +355,68 @@ the exported format.</p>
 replacement. Also compare each year with the expected number of months
 or ISO weeks. Continue with <a href="models-and-interpretation.html">Choosing models and interpreting
 excess mortality</a> once the baseline and event data are ready.</p>
+</div>
+<div class="section level2">
+<h2 id="choose-the-age-coverage">Choose the age coverage<a class="anchor" aria-label="anchor" href="#choose-the-age-coverage"></a>
+</h2>
+<p>In <strong>2. Model</strong>, select the sex strata and choose
+<strong>Age analysis</strong>. <strong>Fit age groups
+separately</strong> runs the existing model for each checked group.
+<strong>Combine age groups</strong> fits their combined count. Use the
+multi-select field or choose an exact age range. <strong>Clear
+selection</strong> starts a new selection. Review the listed components
+and the coverage message before running a model. The resulting age label
+follows the series into plots, tables and exports.</p>
+<p>The shortcut <strong>70+</strong> requires coverage from age 70
+through an open upper band. A 65–74 group cannot be split, and 70–99 has
+a finite upper bound. If two different partitions cover the same range,
+select the intended components manually. A discontinuous selection
+retains its list of bands. Overlaps block the fit. Provide inclusive
+completed years in <code>AGE_LOWER</code> and <code>AGE_UPPER</code> for
+nonstandard labels in long-format workbooks. Use <code>Inf</code> for an
+open end.</p>
+<p><strong>Use reported all ages</strong> selects a source total. To
+reconstruct all ages, use exact, disjoint components covering zero
+through the open upper band. Resolve nonzero or missing counts with
+unknown age first. The source total can differ from a reconstructed
+total, for example when it includes unknown ages.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sample.counts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  YEAR <span class="op">=</span> <span class="fl">2024</span>, PERIOD <span class="op">=</span> <span class="fl">1</span>, WM_IDENTIFIER <span class="op">=</span> <span class="st">"Month"</span>,</span>
+<span>  AGE_GROUP <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"70-74"</span>, <span class="st">"75+"</span><span class="op">)</span>, NO_DEATHS <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">60</span><span class="op">)</span>,</span>
+<span>  POPULATION <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8000</span>, <span class="fl">9000</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu">exmort</span><span class="fu">::</span><span class="fu"><a href="../reference/aggregate_age_groups.html">aggregate_age_groups</a></span><span class="op">(</span><span class="va">sample.counts</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"70-74"</span>, <span class="st">"75+"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   YEAR PERIOD WM_IDENTIFIER             COUNTRY ISO3 CAUSE           AREA   SEX</span></span>
+<span><span class="co">#&gt; 1 2024      1         Month Unspecified country  UNK Total National level Total</span></span>
+<span><span class="co">#&gt;   DAYS NO_DEATHS POPULATION AGE_GROUP</span></span>
+<span><span class="co">#&gt; 1   31       100      17000       70+</span></span></code></pre></div>
+<p>The calculator sums each period within one sex and area. Import one
+comparable source, country, cause and frequency. Optional
+<code>SOURCE</code>, <code>DATA_SOURCE</code>, <code>SOURCE_ID</code>,
+<code>POPULATION_SOURCE</code> and <code>POPULATION_UNIT</code> must be
+consistent. Use actual persons for <code>POPULATION</code> in the long
+format. Missing components, duplicate records, missing deaths, internal
+time gaps or conflicting metadata block the combined run. Set the
+workbook’s time range to the intended observed period. A missing
+population suppresses only that period’s rate.</p>
+<p>The existing model fits the summed deaths using its own baseline and
+interval definition. Excess is observed minus expected. The P-score is
+100 times excess divided by positive expected deaths. The crude period
+rate is 100,000 times excess divided by the summed population. It is
+unadjusted for age and applies to one month or week. Predictions retain
+model precision in combined mode. For all-cause period results the
+counterfactual count endpoints are transformed with observed deaths
+fixed, reversing their order. A nonpositive denominator leaves its
+percentage endpoint undefined. Cause-specific models retain their
+simulated expected-mean P-score bounds. Rates treat population as fixed.
+Event-level intervals retain each model’s existing time-aggregation
+assumptions.</p>
+<p>Fitting each age group first and adding the predictions would answer
+a different question when trends or model links differ. Reporting an
+interval for that sum would require a joint predictive distribution
+across ages and time. This release implements the aggregate-first
+approach.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

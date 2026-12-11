@@ -103,7 +103,7 @@ models.
 | Tab | What to examine |
 |----|----|
 | Tables | Observed deaths, expected deaths, excess deaths and P-scores for the selected groups and periods |
-| Best Fit | Available AIC values, subject to the comparability limits explained on that page |
+| Model diagnostics | AIC and Delta AIC for comparable count models, with an Excel download |
 | Plots | Expected and observed trajectories, event patterns and summaries |
 | Report | Filters, sections, preview and downloadable report |
 | Methods | Definitions and the methodology material shipped with the app |
@@ -128,7 +128,7 @@ rerun possible.
 ``` r
 
 packageVersion("exmort")
-#> [1] '0.1.2'
+#> [1] '0.1.2.9000'
 ```
 
 ## Prepare your own workbook
@@ -156,15 +156,14 @@ find it, check
 [`rmarkdown::pandoc_available()`](https://pkgs.rstudio.com/rmarkdown/reference/pandoc_available.html)
 in your RStudio session.
 
-| Format       | Additional requirement                |
-|--------------|---------------------------------------|
-| HTML         | No LaTeX installation                 |
-| Word (.docx) | The `officedown` package              |
-| PDF          | A LaTeX installation, such as TinyTeX |
+| Format       | Additional requirement                        |
+|--------------|-----------------------------------------------|
+| HTML         | Built in                                      |
+| Word (.docx) | Built in                                      |
+| PDF          | Pandoc and XeLaTeX (for example from TinyTeX) |
 
 ``` r
 
-install.packages("officedown")
 install.packages("tinytex")
 tinytex::install_tinytex()
 ```
