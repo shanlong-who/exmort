@@ -1,0 +1,58 @@
+name: Publish dashboard data
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'inst/app/XLSX/public/**'
+      - '.github/dashboard/publish.R'
+      - '.github/workflows/dashboard-data.yaml'
+
+permissions:
+  contents: write
+concurrency:
+  group: publish-dashboard-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::openxlsx
+            any::jsonlite
+      - name: Validate published national totals
+        run: |
+          revision=$(git log -1 --format=%H -- inst/app/XLSX/public)
+          Rscript .github/dashboard/publish.R "$revision" "$RUNNER_TEMP/snapshot.json"
+      - name: Publish one complete snapshot
+        shell: bash
+        run: |
+          if git show-ref --verify --quiet refs/remotes/origin/dashboard-data; then
+            git switch --detach origin/dashboard-data
+          else
+            git switch --orphan dashboard-data
+          fi
+          cp "$RUNNER_TEMP/snapshot.json" snapshot.json
+          git add -- snapshot.json
+          if git diff --cached --quiet; then
+            echo "The published dashboard data are current."
+            exit 0
+          fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish validated calculator dashboard data"
+          git push origin HEAD:refs/heads/dashboard-data
