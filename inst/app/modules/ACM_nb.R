@@ -1,5 +1,6 @@
 # 加载公共函数
 source_module("modules/common_functions.R")
+source_module("modules/exmort_core.R")
 
 # 负二项回归模型拟合和预测函数
 fit_and_predict_nb <- function(patt_src, hist_src, l_period) {
@@ -60,10 +61,7 @@ fit_and_predict_nb <- function(patt_src, hist_src, l_period) {
             mutate(loc_DATE = aDATE, logdays = log(month_days(patt_src)))
 
         fit <- tryCatch({
-            mgcv::gam(NO_DEATHS ~ offset(logdays) + YEAR +
-                     s(PERIOD, bs = "cc", fx = TRUE, k = 5),
-                     knots = list(PERIOD = c(0, num.cycle)),
-                     method = "REML", family = nb(), data = hist_src)
+            fit_monthly_nb(hist_src)
         }, error = function(e) {
             warning("Negative Binomial fit failed: ", e$message)
             return(NULL)
@@ -74,28 +72,10 @@ fit_and_predict_nb <- function(patt_src, hist_src, l_period) {
     model_aic <- count_fit_aic(fit, hist_src, "Negative binomial")
 
     # 模型预测
-    estim <- mgcv::predict.gam(fit, newdata = src_pandemic, se.fit = TRUE)
-    theta <- fit$family$getTheta(TRUE)
-
-    # 从后验分布模拟
-    set.seed(1)
-    a <- matrix(rnorm(n = 1000 * length(estim$fit),
-                     mean = estim$fit, sd = estim$se.fit),
-               ncol = 1000)
-    estim.median <- apply(a, 1, function(x) {
-        mean(qnbinom(p = 0.5, mu = exp(x), size = theta))
-    })
-    estim.lower <- apply(a, 1, function(x) {
-        mean(qnbinom(p = 0.025, mu = exp(x), size = theta))
-    })
-    estim.upper <- apply(a, 1, function(x) {
-        mean(qnbinom(p = 0.975, mu = exp(x), size = theta))
-    })
-
-    # 确保非负值
-    estim.median[estim.median < 0] <- 0
-    estim.lower[estim.lower < 0] <- 0
-    estim.upper[estim.upper < 0] <- 0
+    prediction <- predict_count_nb(fit, src_pandemic)
+    estim.median <- prediction$EXP_DEATHS
+    estim.lower <- prediction$LOWER_LIMIT
+    estim.upper <- prediction$UPPER_LIMIT
 
     message("模式处理时间: ", round(difftime(Sys.time(), t.start, units = "secs"), 1), " 秒")
 

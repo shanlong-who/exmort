@@ -2,13 +2,14 @@ name: Publish dashboard data
 
 on:
   schedule:
-    - cron: '0 0 * * *'
+    - cron: '17 0 * * *'
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'inst/app/XLSX/public/**'
-      - '.github/dashboard/publish.R'
+      - '.github/dashboard/**'
+      - 'inst/app/modules/exmort_core.R'
       - '.github/workflows/dashboard-data.yaml'
 
 permissions:
@@ -21,7 +22,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
         with:
@@ -36,10 +37,25 @@ jobs:
           packages: |
             any::openxlsx
             any::jsonlite
+            any::lubridate
+            any::mgcv
+            any::withr
+            any::dplyr
+            any::tibble
+            any::httr2
+            any::rvest
+            any::xml2
       - name: Validate published national totals
         run: |
           revision=$(git log -1 --format=%H -- inst/app/XLSX/public)
           Rscript .github/dashboard/publish.R "$revision" "$RUNNER_TEMP/snapshot.json"
+      - name: Collect and check five statistical agency series
+        id: agencies
+        timeout-minutes: 16
+        continue-on-error: true
+        run: Rscript .github/dashboard/collect.R "$RUNNER_TEMP/snapshot.json" "$RUNNER_TEMP/checks.json"
+      - name: Include collection metadata in the same publication
+        run: Rscript .github/dashboard/finalise.R
       - name: Publish one complete snapshot
         shell: bash
         run: |
@@ -50,9 +66,10 @@ jobs:
           fi
           cp "$RUNNER_TEMP/snapshot.json" snapshot.json
           git add -- snapshot.json
-          if git diff --cached --quiet; then
-            echo "The published dashboard data are current."
-            exit 0
-          fi
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish validated calculator dashboard data"
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish validated calculator totals, model estimates and collection status"
           git push origin HEAD:refs/heads/dashboard-data
+      - name: Flag failed collection for GitHub Actions notifications
+        if: steps.agencies.outcome == 'failure'
+        run: |
+          echo "::error::At least one agency check failed. See the collection summary."
+          exit 1

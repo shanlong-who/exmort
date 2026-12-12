@@ -1,6 +1,7 @@
 # Build the public national monthly series from one checked-out calculator revision.
 library(openxlsx)
 library(jsonlite)
+source("inst/app/modules/exmort_core.R")
 
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 2L, grepl("^[a-f0-9]{40}$", args[1]))
@@ -52,6 +53,27 @@ read_country <- function(i) {
 }
 
 series <- setNames(lapply(seq_along(countries), read_country), countries)
-write_json(list(schema = 1L, revision = args[1], catalog = catalog[fields], series = series),
+fit_country <- function(iso) {
+  row <- catalog[catalog$ISO3 == iso, ]
+  dates <- seq(as.Date(paste0(row$First, "-01")), by = "month", length.out = row$Months)
+  d <- data.frame(YEAR = as.integer(format(dates, "%Y")), PERIOD = as.integer(format(dates, "%m")),
+                  NO_DEATHS = series[[iso]]$deaths)
+  base <- subset(d, YEAR %in% 2017:2019)
+  target <- subset(d, YEAR >= 2020)
+  stopifnot(nrow(base) == 36L, nrow(target) > 0L, max(dates) < as.Date(format(Sys.Date(), "%Y-%m-01")))
+  predict_model <- function(model) {
+    fit <- exmort_predict(exmort_fit(base, model), target)
+    stopifnot(all(is.finite(as.matrix(fit))), all(fit$EXP_DEATHS > 0),
+              all(fit$LOWER_LIMIT <= fit$EXP_DEATHS & fit$EXP_DEATHS <= fit$UPPER_LIMIT))
+    fit
+  }
+  list(nb = predict_model("nb"), historical = predict_model("historical"))
+}
+modelled <- catalog$ISO3[catalog$Collection == "Default"]
+fits <- setNames(lapply(modelled, fit_country), modelled)
+publication <- list(schema = 1L, revision = args[1], catalog = catalog[fields], series = series,
+                    engine = exmort_engine, predictions = fits, baseline = c(2017L, 2019L),
+                    published = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
+write_json(publication,
            args[2], auto_unbox = TRUE, digits = NA)
 message(length(countries), " countries, ", sum(catalog$Months), " national monthly observations.")

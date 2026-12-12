@@ -23,6 +23,8 @@ reference:
   - title: Launch the calculator
     desc: Open the calculator and learn about the package.
     contents: [run_app, aggregate_age_groups, exmort-package]
+  - title: Monthly mortality models
+    contents: [exmort_fit]
   - title: Western Pacific public data
     contents: [wpr_mortality_catalog]
 articles:

@@ -1,31 +1,10 @@
 # Load shared helpers
 source_module("modules/common_functions.R")
 
-# Helper function: Calculate historical average
+source_module("modules/exmort_core.R")
+
 calculate_historical_average_hist <- function(hist_src, src_pandemic, l_period) {
-    # Index the per-period baseline means BY PERIOD VALUE (1..l_period), not by
-    # position. tapply() returns one element per period actually present in the
-    # baseline, so a missing baseline period (e.g. a country with no data in a
-    # given week) used to shift every later period's mean to the wrong week when
-    # update_output_hist() read ave_deaths[k]. Aligning to periods 1..l_period
-    # by name puts NA where a period is genuinely absent and keeps every other
-    # period on its correct index.
-    periods <- as.character(seq_len(l_period))
-    ave_map <- tapply(hist_src$NO_DEATHS, hist_src$PERIOD, mean, na.rm = TRUE)
-    var_map <- tapply(hist_src$NO_DEATHS, hist_src$PERIOD, var,  na.rm = TRUE)
-    num_map <- tapply(hist_src$NO_DEATHS, hist_src$PERIOD, length)
-
-    ave_deaths <- as.numeric(ave_map[periods])
-    var_deaths <- as.numeric(var_map[periods])
-    num_deaths <- as.numeric(num_map[periods])
-    ave_deaths_lower <- ave_deaths - qnorm(0.975) * sqrt(var_deaths * (1 + 1 / num_deaths))
-    ave_deaths_upper <- ave_deaths + qnorm(0.975) * sqrt(var_deaths * (1 + 1 / num_deaths))
-
-    return(list(
-        ave_deaths = ave_deaths,
-        ave_deaths_lower = ave_deaths_lower,
-        ave_deaths_upper = ave_deaths_upper
-    ))
+    period_means(hist_src, l_period)
 }
 
 # Helper function: update output for historical average
