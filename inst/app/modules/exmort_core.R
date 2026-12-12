@@ -38,7 +38,16 @@ count_paths <- function(fit, data, n = 1000L, kind = "nb") {
   } else {
     stats::model.matrix(stats::delete.response(stats::terms(fit)), data)
   }
-  beta <- mgcv::rmvn(n, stats::coef(fit), stats::vcov(fit))
+  beta <- if (kind == "linear") {
+    # Tied seasonal variances can change the pivot order across BLAS builds.
+    # Use the full-rank linear fit's fixed coefficient order for seeded draws.
+    mu <- stats::coef(fit)
+    z <- matrix(stats::rnorm(length(mu) * n), nrow = length(mu))
+    # The inverse of the triangular QR factor gives the coefficient covariance.
+    t(mu + stats::sigma(fit) * backsolve(qr.R(fit$qr), z))
+  } else {
+    mgcv::rmvn(n, stats::coef(fit), stats::vcov(fit))
+  }
   eta <- design %*% t(beta)
   if (kind != "linear") eta <- eta + data$logdays
   estimate <- as.numeric(stats::predict(fit, newdata = data, type = "response"))

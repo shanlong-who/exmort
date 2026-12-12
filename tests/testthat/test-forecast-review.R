@@ -121,3 +121,15 @@ test_that("the screening rule rejects poor interval coverage and small validatio
   single <- review.app$review_baseline(x, c(Mean = "hist", Trend = "karlinsky"), 2L)$ranking
   expect_false(any(single$Assessment == "Recommended"))
 })
+
+test_that("linear paths use the same seasonal draw order across platforms", {
+  x <- example_series()
+  fit <- stats::lm(NO_DEATHS ~ factor(PERIOD) + YEAR, data = x[x$YEAR < 2020, ])
+  paths <- withr::with_seed(1, review.app$count_paths(fit, x, 40, "linear"))
+  z <- withr::with_seed(1, matrix(stats::rnorm(13 * 40), nrow = 13))
+  root <- solve(qr.R(fit$qr)) * stats::sigma(fit)
+  expect_equal(unname(tcrossprod(root)), unname(stats::vcov(fit)))
+  expected <- stats::model.matrix(~ factor(PERIOD) + YEAR, x) %*%
+    (stats::coef(fit) + root %*% z)
+  expect_equal(unname(paths$mean), unname(expected), tolerance = 1e-7)
+})
