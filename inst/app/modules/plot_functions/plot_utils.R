@@ -48,9 +48,9 @@ extract_event_data <- function(data) {
 
 format_time_labels <- function(dates, data) {
   max_period <- max(data$PERIOD, na.rm = TRUE)
-  if (max_period > 12) {
+  if (identical(data$WM_IDENTIFIER[1], "Week") || max_period > 12) {
     sapply(dates, function(d) {
-      year <- format(d, "%Y")
+      year <- lubridate::isoyear(d)
       week <- lubridate::isoweek(d)
       sprintf("%s-W%02d", year, week)
     })
@@ -92,6 +92,7 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
   }
 
   has_ci <- "LOWER_LIMIT" %in% names(data) && "UPPER_LIMIT" %in% names(data)
+  if (plot_type %in% c("EP_bar","EP_line") && "P_LOWER" %in% names(data) && all(is.na(data$P_LOWER))) has_ci <- FALSE
   if (has_ci) {
     data <- data %>%
       mutate(
@@ -140,7 +141,7 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
   event_colors <- if (!is.null(event_data)) attr(event_data, "event_colors") else NULL
 
   date_range <- range(data$TimePoint, na.rm = TRUE)
-  time_breaks <- if (date_range[1] < date_range[2]) seq(date_range[1], date_range[2], by = "3 months") else date_range[1]
+  time_breaks <- if (date_range[1] < date_range[2]) seq(date_range[1], date_range[2], by = if (diff(as.numeric(date_range)) > 3650) "2 years" else if (diff(as.numeric(date_range)) > 1095) "1 year" else "3 months") else date_range[1]
 
   cause_mode <- "CAUSE" %in% names(data) && any(data$CAUSE != "Total")
   title <- switch(plot_type,
@@ -160,14 +161,14 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
       sep = " | "
     )
   }
-  interval_label <- if (cause_mode && !plot_type %in% c("EP_bar", "EP_line")) "95% prediction interval" else "95% CI"
+  interval_label <- if (!plot_type %in% c("EP_bar", "EP_line")) "95% prediction interval" else "95% CI"
   interval_label <- em_tr(interval_label)
   ci_caption <- if (has_ci) sprintf(em_tr("Note: Intervals show %s."), interval_label) else NULL
 
   model_colors <- get_model_colors()
 
   if (for_plotly) {
-    p <- plot_ly()
+    p <- plot_ly(type = "scatter", mode = "lines")
 
     if (plot_type == "ACM") {
       recorded_data <- data %>%
@@ -471,7 +472,7 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
       p <- p +
         geom_col(
           aes(y = if (plot_type == "ED_bar") EXCESS_DEATHS else P_SCORE, fill = Model),
-          position = "dodge", width = 24, alpha = 0.85
+          position = "dodge", width = if (identical(data$WM_IDENTIFIER[1], "Week")) 6 else 24, alpha = 0.85
         )
       if (has_ci) {
         p <- p +
@@ -481,7 +482,7 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
               ymax = if (plot_type == "ED_bar") EXCESS_UPPER else P_SCORE_UPPER,
               group = Model
             ),
-            position = position_dodge(24), width = 6, color = "#475569", linewidth = 0.4
+            position = position_dodge(if (identical(data$WM_IDENTIFIER[1], "Week")) 6 else 24), width = 5, color = "#475569", linewidth = 0.4, na.rm = TRUE
           )
       }
       p <- p + geom_hline(yintercept = 0, linetype = "dashed", color = "#334155")
@@ -508,12 +509,12 @@ create_mortality_plot <- function(data, plot_type = c("ACM", "ED_bar", "ED_line"
         limits = c(y_min, y_max),
         labels = if (plot_type %in% c("EP_bar", "EP_line")) scales::percent_format(scale = 1) else scales::number_format(big.mark = ",")
       ) +
-      scale_color_manual(
+      (if (!plot_type %in% c("ED_bar", "EP_bar")) scale_color_manual(
         name = em_tr("Series"),
         labels = em_tr,
         values = c("Recorded" = "#0F172A", model_colors),
         breaks = c("Recorded", names(model_colors))
-      ) +
+      )) +
       scale_fill_manual(
         name = interval_label,
         labels = em_tr,

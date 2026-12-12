@@ -14,7 +14,7 @@ monthly_engine <- local({
 #' Monthly mortality models
 #'
 #' Fit one monthly series and assess predictions on separate data. Negative
-#' binomial limits average conditional quantiles over coefficient uncertainty.
+#' binomial limits use joint coefficient draws and simulated counts.
 #' Validate empirical coverage before using them in surveillance.
 #' @param baseline Data frame with numeric YEAR, PERIOD (1 to 12) and NO_DEATHS.
 #' @param model Negative binomial or same-month historical mean.

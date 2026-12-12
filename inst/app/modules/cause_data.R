@@ -39,6 +39,7 @@ normalize_mortality_data <- function(data, area = "National level") {
   if (anyNA(data$WM_IDENTIFIER) || dplyr::n_distinct(data$WM_IDENTIFIER) != 1L) stop("Use one frequency per workbook: Month or Week.")
   limit <- if (data$WM_IDENTIFIER[1] == "Month") 12 else 53
   if (any(data$PERIOD != floor(data$PERIOD) | data$PERIOD < 1 | data$PERIOD > limit)) stop("PERIOD is outside the selected frequency.")
+  if (data$WM_IDENTIFIER[1] == "Week" && any(data$PERIOD == 53 & lubridate::isoweek(as.Date(sprintf("%04d-12-28", data$YEAR))) != 53)) stop("Invalid ISO week for this year.")
   counts <- data$NO_DEATHS
   if (any(!is.na(counts) & (!is.finite(counts) | counts < 0 | counts != floor(counts)))) {
     stop("NO_DEATHS must contain non-negative whole counts or blank missing values.")
@@ -138,7 +139,7 @@ builtin_mortality_path <- function(name) {
 }
 
 clear_mortality_results <- function(rv) {
-  for (field in c("total_prediction", "plot_time_data", "summary_by_event", "overall_summary", "model_aic", "best_model")) rv[[field]] <- NULL
+  for (field in c("total_prediction", "plot_time_data", "summary_by_event", "overall_summary", "model_aic", "best_model", "fit_status", "review")) rv[[field]] <- NULL
 }
 
 mortality_source_note <- function(path) {

@@ -10,6 +10,7 @@ library(zoo)
 source_module("modules/utils.R")
 source_module("modules/data_validation.R")
 source_module("modules/cause_data.R")
+source_module("modules/analysis_design.R")
 
 country_catalog_ui <- function(id) {
   catalog <- wpr_app_catalog()
@@ -123,6 +124,7 @@ data_process_module_ui <- function(id) {
       # Right Inspection, Timeline & Data Explorer Column (8 cols)
       column(
         8,
+        uiOutput(ns("design_ui")),
         uiOutput(ns("data_overview_panel")),
 
         # Online Interactive Event Editor (shown once data is loaded)
@@ -212,6 +214,105 @@ data_process_module_server <- function(id, rv) {
       country_data[country_data$CAUSE == cause, , drop = FALSE]
     })
 
+    limits <- reactiveVal(NULL)
+    active <- reactive({
+      x <- selected_mortality()
+      l <- limits()
+      tryCatch(design_series(x, l$start, l$end, l$exclude), error = function(e) {
+        x$event_index[] <- NA_character_
+        attr(x, "issue") <- conditionMessage(e)
+        x
+      })
+    })
+    output$design_ui <- renderUI({
+      req(data$merged_data)
+      x <- selected_mortality()
+      l <- limits()
+      events <- x[x$event_index != "0", , drop = FALSE]
+      if (!nrow(events)) return(div(class = "alert alert-warning", em_tr("No observed period overlaps the event.")))
+      earliest <- min(period_date(x))
+      first <- min(period_date(events))
+      end <- max(period_end(events))
+      tagList(div(class = "em-card em-design",
+        if (identical(validation_state()$ok, FALSE)) div(class = "alert alert-warning", em_label("Replacement failed. The previous validated workbook is still active.")),
+        h3(class = "em-card-title", em_label("Analysis settings")),
+        if (any(grepl("Example holdout", events$event_name, fixed = TRUE)))
+          div(class = "alert alert-warning", em_label("Demonstration only. The last year is a sample event. Confirm the dates before interpreting results.")),
+        div(class = "em-review-actions",
+          actionButton(ns("covid"), em_label("Use COVID-19 preset"), icon = icon("calendar"), class = "btn-primary"),
+          actionButton(ns("reset_design"), em_label("Restore workbook"), class = "btn-default")),
+        p(em_label("COVID-19 uses available 2015–2019 history and 2020–2022 observations. Edit dates for other events.")),
+        div(class = "em-date-grid",
+          dateRangeInput(ns("base_range"), em_label("Baseline period"), start = if (is.null(l$start)) earliest else l$start,
+            end = if (is.null(l$end)) first - 1 else l$end, separator = " – ", width = "100%"),
+          dateRangeInput(ns("target_range"), em_label("Single event period"), start = first,
+            end = end, separator = " – ", width = "100%")),
+        textInput(ns("target_name"), em_label("Event name"), value = if (length(unique(events$event_index)) == 1) events$event_name[1] else "Event"),
+        checkboxInput(ns("omit_dates"), em_label("Exclude a baseline interval"), !is.null(l$exclude)),
+        conditionalPanel("input.omit_dates", ns = ns,
+          dateRangeInput(ns("exclude_range"), em_label("Excluded period"), start = if (is.null(l$exclude)) earliest else l$exclude[1],
+            end = if (is.null(l$exclude)) earliest else l$exclude[2])),
+        div(class = "em-review-actions",
+          actionButton(ns("apply_design"), em_label("Apply dates and replace events"), class = "btn-primary"),
+          actionButton(ns("apply_baseline"), em_label("Apply baseline only"), class = "btn-default")),
+        p(em_label("Apply changes before fitting. Baseline dates select period starts. Events include each overlapping period.")),
+        uiOutput(ns("readiness"))))
+    })
+    output$readiness <- renderUI({
+      x <- active()
+      if (!is.null(attr(x, "issue"))) return(div(class = "alert alert-danger", em_tr(attr(x, "issue"))))
+      b <- x[x$event_index %in% "0", , drop = FALSE]
+      event <- x[!is.na(x$event_index) & x$event_index != "0", , drop = FALSE]
+      excluded <- x[is.na(x$event_index), , drop = FALSE]
+      fmt <- function(z) paste(window_label(z), "·", length(unique(period_date(z))), em_tr("Periods"))
+      fields <- list(
+        "Baseline period" = fmt(b),
+        "Event period" = paste(vapply(split(event, event$event_index), fmt, character(1)), collapse = " / "),
+        "Excluded periods" = if (nrow(excluded)) {
+          dates <- sort(unique(period_date(x)))
+          i <- sort(unique(match(period_date(excluded), dates)))
+          paste(vapply(split(i, cumsum(c(TRUE, diff(i) > 1))), function(j)
+            window_label(excluded[period_date(excluded) %in% dates[j], , drop = FALSE]), character(1)), collapse = " / ")
+        } else "—")
+      div(class = "em-design-summary", strong(em_label("Active analysis windows")),
+          lapply(names(fields), function(k) div(tags$b(em_label(k)), span(fields[[k]]))))
+    })
+    apply_dates <- function(covid = FALSE, only_base = FALSE) {
+      tryCatch({
+        x <- selected_mortality()
+        range <- if (covid) as.Date(c("2015-01-01","2019-12-31")) else req(input$base_range)
+        target <- if (covid) as.Date(c("2020-01-01","2022-12-31")) else req(input$target_range)
+        omitted <- if (!covid && isTRUE(input$omit_dates)) req(input$exclude_range)
+        for (v in list(range, target, omitted)) if (length(v) && (length(v) != 2 || anyNA(v) || v[1] > v[2]))
+          stop("Check the date ranges.")
+        if (!only_base) {
+          label <- if (covid) "COVID-19" else trimws(input$target_name)
+          if (!nzchar(label)) label <- "Event"
+          target[1] <- max(target[1], min(period_date(x)))
+          target[2] <- min(target[2], max(period_end(x)))
+          if (target[1] > target[2]) stop("No observed period overlaps the event.")
+          event <- data.frame(event_name = label, start_date = target[1], end_date = target[2])
+          merged <- mergeEventsData(data$acm_data, event)
+          x <- merged[merged$COUNTRY == x$COUNTRY[1] & merged$CAUSE == x$CAUSE[1], , drop = FALSE]
+        }
+        if (covid) range[2] <- min(range[2], min(period_date(x)[x$event_index != "0"]) - 1)
+        design_series(x, range[1], range[2], omitted)
+        if (!only_base) {
+          data$event_data <- event
+          data$merged_data <- merged
+        }
+        limits(list(start = range[1], end = range[2], exclude = omitted))
+        clear_mortality_results(rv)
+      }, error = function(e) showNotification(em_tr(conditionMessage(e)), type = "error", duration = 10))
+    }
+    observeEvent(input$covid, apply_dates(TRUE))
+    observeEvent(input$apply_design, apply_dates())
+    observeEvent(input$apply_baseline, apply_dates(only_base = TRUE))
+    observeEvent(input$reset_design, {
+      limits(NULL)
+      apply_custom_events(data$original_event_data)
+    })
+
     validation_state <- reactiveVal(NULL)
 
     output$analysis_selection <- renderUI({
@@ -232,11 +333,13 @@ data_process_module_server <- function(id, rv) {
     })
 
     output$selection_coverage <- renderText({
-      selected <- selected_mortality()
-      baseline <- selected[selected$event_index == "0", , drop = FALSE]
+      selected <- active()
+      missing <- sum(is.na(selected$NO_DEATHS))
+      selected <- selected[!duplicated(period_date(selected)), , drop = FALSE]
+      baseline <- selected[selected$event_index %in% "0", , drop = FALSE]
       summary <- sprintf(
         em_tr("%d-%d; %d periods; %d missing counts; %d baseline periods."),
-        min(selected$YEAR), max(selected$YEAR), nrow(selected), sum(is.na(selected$NO_DEATHS)), nrow(baseline)
+        min(selected$YEAR), max(selected$YEAR), nrow(selected), missing, nrow(baseline)
       )
       if (nrow(baseline) < 24 && any(selected$CAUSE != "Total")) {
         summary <- paste(summary, em_tr("Cause-specific modelling needs at least two complete baseline years. You can inspect and download these data."))
@@ -259,11 +362,14 @@ data_process_module_server <- function(id, rv) {
         ))
       }
 
-      sel <- selected_mortality()
+      sel <- active()
       # Prefer national/total subgroup for timeline & death KPI so multi-stratum series don't double-count
       tl_df <- sel
-      if ("SEX" %in% names(tl_df) && "Total" %in% tl_df$SEX) tl_df <- tl_df[tl_df$SEX == "Total", , drop = FALSE]
-      if ("AGE_GROUP" %in% names(tl_df) && "Total" %in% tl_df$AGE_GROUP) tl_df <- tl_df[tl_df$AGE_GROUP == "Total", , drop = FALSE]
+      for (field in c("SEX","AGE_GROUP")) {
+        choices <- unique(tl_df[[field]])
+        target <- c(grep("^(total|all ages)", choices, value = TRUE, ignore.case = TRUE), choices)[1]
+        tl_df <- tl_df[tl_df[[field]] == target, , drop = FALSE]
+      }
       if ("AREA" %in% names(tl_df) && "National level" %in% tl_df$AREA) {
         tl_df <- tl_df[tl_df$AREA == "National level", , drop = FALSE]
       } else if ("AREA" %in% names(tl_df)) {
@@ -275,17 +381,19 @@ data_process_module_server <- function(id, rv) {
       freq_txt <- if ("WM_IDENTIFIER" %in% names(sel)) em_tr(sel$WM_IDENTIFIER[1]) else ""
       n_periods <- nrow(tl_df)
       n_base <- sum(tl_df$event_index == "0" & !is.na(tl_df$NO_DEATHS), na.rm = TRUE)
-      n_miss <- sum(is.na(sel$NO_DEATHS))
+      n_miss <- sum(is.na(tl_df$NO_DEATHS))
       total_deaths <- if (all(is.na(tl_df$NO_DEATHS))) "N/A" else format(round(sum(tl_df$NO_DEATHS, na.rm = TRUE)), big.mark = ",")
       n_events <- length(unique(tl_df$event_name[!is.na(tl_df$event_index) & tl_df$event_index != "0"]))
 
-      base_ok <- if (any(sel$CAUSE != "Total")) n_base >= 24 else n_base >= 12
+      base_ok <- n_base >= if (sel$WM_IDENTIFIER[1] == "Week") 104 else 24
 
       # Build visual timeline segments
       segs <- lapply(seq_len(nrow(tl_df)), function(i) {
         r <- tl_df[i, ]
         cls <- if (is.na(r$NO_DEATHS)) {
           "em-tl-seg em-tl-missing"
+        } else if (is.na(r$event_index)) {
+          "em-tl-seg em-tl-excluded"
         } else if (!is.na(r$event_index) && r$event_index != "0") {
           "em-tl-seg em-tl-event"
         } else {
@@ -294,7 +402,7 @@ data_process_module_server <- function(id, rv) {
         tip <- sprintf(
           "%d-%02d | %s | Deaths: %s",
           r$YEAR, r$PERIOD,
-          if (!is.na(r$event_index) && r$event_index != "0") r$event_name else "Baseline",
+          if (is.na(r$event_index)) "Excluded" else if (r$event_index != "0") r$event_name else "Baseline",
           ifelse(is.na(r$NO_DEATHS), "Missing", format(r$NO_DEATHS, big.mark = ","))
         )
         tags$div(class = cls, title = tip)
@@ -317,9 +425,9 @@ data_process_module_server <- function(id, rv) {
           ),
           div(
             class = "em-kpi-card",
-            div(class = "em-kpi-label", em_label("Recorded_deaths"), icon("users")),
+            div(class = "em-kpi-label", em_label("Recorded deaths · full series"), icon("users")),
             div(class = "em-kpi-value", total_deaths),
-            div(class = "em-kpi-meta", paste(sel$COUNTRY[1], "·", sel$CAUSE[1]))
+            div(class = "em-kpi-meta", paste(sel$COUNTRY[1], tl_df$SEX[1], tl_df$AGE_GROUP[1], sep = " · "))
           ),
           div(
             class = paste("em-kpi-card", if (n_miss == 0) "kpi-ok" else "kpi-warn"),
@@ -347,6 +455,7 @@ data_process_module_server <- function(id, rv) {
                 class = "em-legend-items",
                 span(span(class = "em-legend-dot", style = "background:#0284C7;"), em_label("Baseline (Training)")),
                 span(span(class = "em-legend-dot", style = "background:#EA580C;"), em_label("Event Analysis Period")),
+                span(span(class = "em-legend-dot", style = "background:#ddd6fe;"), em_label("Excluded periods")),
                 span(span(class = "em-legend-dot", style = "background:#94A3B8;"), em_label("Missing Count (NA)"))
               ),
               span(sprintf("%d → %d", min(tl_df$YEAR, na.rm = TRUE), max(tl_df$YEAR, na.rm = TRUE)))
@@ -446,7 +555,7 @@ data_process_module_server <- function(id, rv) {
       session$sendCustomMessage("navigateTab", "tab3")
     })
 
-    observeEvent(selected_mortality(), {
+    observeEvent(active(), {
       clear_mortality_results(rv)
       rv$selected_country <- selected_mortality()$COUNTRY[1]
       rv$selected_cause <- selected_mortality()$CAUSE[1]
@@ -458,7 +567,7 @@ data_process_module_server <- function(id, rv) {
       rv$acm_data <- data$acm_data
       rv$event_data <- data$event_data
       rv$source_note <- data$source_note
-      rv$merged_data <- if (is.null(data$merged_data)) NULL else selected_mortality()
+      rv$merged_data <- if (is.null(data$merged_data)) NULL else active()
       rv$data_description <- if (is.null(data$merged_data)) data$data_description else
         paste(data$data_description, "-", selected_mortality()$COUNTRY[1], "-", selected_mortality()$CAUSE[1])
     })
@@ -499,8 +608,13 @@ data_process_module_server <- function(id, rv) {
       }
     })
 
+    reset_loaded <- function() {
+      # Keep the validated workbook until the replacement has passed validation.
+      clear_mortality_results(rv)
+    }
     observeEvent(input$loadEvents, {
       req(input$rawdatafile, input$sheetname, input$eventsheetname)
+      reset_loaded()
 
       shinyjs::html(ns("progress_upload"), em_tr("Processing data, please wait..."))
       shinyjs::show(ns("progress_upload"))
@@ -543,6 +657,7 @@ data_process_module_server <- function(id, rv) {
           data$acm_rawdata <- raw_data_new
           data$acm_data <- acm_data_new
           data$event_data <- event_data_new
+          limits(NULL)
           data$original_event_data <- event_data_new
 
           incProgress(0.8, detail = em_tr("Merging data..."))
@@ -580,6 +695,7 @@ data_process_module_server <- function(id, rv) {
     # Load and merge built-in country data, with the same validation step.
     observeEvent(input$loadBuiltinEvents, {
       req(input$samplecountry, input$builtinsheetname, input$builtineventsheetname)
+      reset_loaded()
 
       shinyjs::html(ns("progress_builtin"), em_tr("Loading built-in data, please wait..."))
       shinyjs::show(ns("progress_builtin"))
@@ -622,6 +738,7 @@ data_process_module_server <- function(id, rv) {
           data$acm_rawdata <- raw_data_new
           data$acm_data <- acm_data_new
           data$event_data <- event_data_new
+          limits(NULL)
           data$original_event_data <- event_data_new
 
           incProgress(0.8, detail = em_tr("Merging data..."))
@@ -662,7 +779,7 @@ data_process_module_server <- function(id, rv) {
         ))
       }
       em_datatable(
-        selected_mortality(),
+        active(),
         options = list(
           pageLength = 10,
           scrollX = TRUE,
@@ -723,7 +840,7 @@ data_process_module_server <- function(id, rv) {
       filename = function() paste0("Merged_Data_", format(Sys.Date(), "%Y-%m-%d"), ".xlsx"),
       content = function(file) {
         req(selected_mortality())
-        openxlsx::write.xlsx(selected_mortality(), file, rowNames = FALSE)
+        openxlsx::write.xlsx(active(), file, rowNames = FALSE)
       }
     )
 

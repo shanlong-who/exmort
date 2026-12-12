@@ -13,7 +13,7 @@ Pacific (WPRO).
 
 You supply observed deaths and an event calendar (e.g. COVID-19 waves,
 typhoons). The app fits one or more statistical baseline models using periods
-outside the supplied events, estimates expected deaths across the observed
+before the first event, estimates expected deaths across the observed
 series, and reports excess deaths, P-scores and confidence limits with tables,
 plots and downloadable reports.
 
@@ -73,11 +73,11 @@ Install from [CRAN](https://cran.r-project.org/package=exmort):
 install.packages("exmort")
 ```
 
-Install the 0.2.0 GitHub release:
+Install the latest tagged GitHub release:
 
 ``` r
 # install.packages("remotes")
-remotes::install_github("shanlong-who/exmort@v0.2.0")
+remotes::install_github("shanlong-who/exmort@*release")
 ```
 
 ## Usage
@@ -99,9 +99,11 @@ and its mortality and event sheets, then click **Merge Built-in Data**.
 Review **View Data**, open **Model**, choose a group and click **Run Model**.
 Inspect **Tables** and **Plots** before generating an HTML report.
 
-The current models use periods outside the supplied events
-(`event_index == "0"`) as their baseline. These may include observations
-after an event; review the input time range and event calendar carefully.
+In version 0.3.0, select **Data → Analysis settings**. The baseline must
+precede the first event. Check the active windows and the data readiness
+message before fitting. Use **Model comparison and validation** to evaluate
+predictions on past years and compare shorter baselines. The workbook's
+last-year example does not define a COVID-19 analysis.
 
 Use RStudio's Stop button or Escape in the console to stop the app.
 
@@ -114,4 +116,3 @@ Use RStudio's Stop button or Escape in the console to stop the app.
 ## License
 
 GPL-3. © World Health Organization Regional Office for the Western Pacific.
-

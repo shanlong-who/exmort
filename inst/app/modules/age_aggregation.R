@@ -98,7 +98,7 @@ age_selection <- function(bands, groups) {
 }
 
 # Input is the normalized long table, before the model wrappers split strata.
-aggregate_age_series <- function(data, groups) {
+aggregate_age_series <- function(data, groups, excluded_dates = NULL) {
   data <- as.data.frame(data)
   bands <- age_catalog(data)
   sel <- age_selection(bands, groups)
@@ -137,6 +137,11 @@ aggregate_age_series <- function(data, groups) {
       index <- series$YEAR * 12 + series$PERIOD
     }
     gaps <- which(diff(index) != 1) + 1L
+    if (length(gaps) && length(excluded_dates)) {
+      skipped <- if (weekly) as.numeric(excluded_dates) / 7 else
+        as.numeric(format(excluded_dates, "%Y")) * 12 + as.numeric(format(excluded_dates, "%m"))
+      gaps <- gaps[!vapply(gaps, function(i) all(seq(index[i-1] + 1, index[i] - 1) %in% skipped), logical(1))]
+    }
     if (length(gaps)) fail_time("Missing time points before area / sex / year / period:", series[gaps, ])
   }
   source.fields <- intersect(c("SOURCE", "DATA_SOURCE", "SOURCE_ID", "POPULATION_SOURCE", "POPULATION_UNIT"), names(rows))
@@ -182,7 +187,7 @@ age_prediction_metrics <- function(pred, data, cause_specific) {
   pred$P_SCORE <- ifelse(exp > 0, 100 * (obs - exp) / exp, NA_real_)
   pred$EXCESS_LOWER <- obs - pred$UPPER_LIMIT
   pred$EXCESS_UPPER <- obs - pred$LOWER_LIMIT
-  if (!cause_specific) {
+  if (!cause_specific && !all(c("P_LOWER", "P_UPPER") %in% names(pred))) {
     pred$P_LOWER <- ifelse(pred$UPPER_LIMIT > 0, 100 * (obs / pred$UPPER_LIMIT - 1), NA_real_)
     pred$P_UPPER <- ifelse(pred$LOWER_LIMIT > 0, 100 * (obs / pred$LOWER_LIMIT - 1), NA_real_)
   }

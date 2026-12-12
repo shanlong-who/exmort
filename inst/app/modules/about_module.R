@@ -27,6 +27,11 @@ about_module_ui <- function(id) {
       )
     ),
 
+    div(class = "em-stats em-coverage",
+        div(strong("10"), span("Built-in country datasets")),
+        div(strong("28"), span("Countries with documented sources")),
+        div(strong("8"), span("All-cause models")),
+        div(strong("2"), span("Languages"))),
     # 4-Step Visual Workflow Strip
     div(
       class = "em-workflow-grid",

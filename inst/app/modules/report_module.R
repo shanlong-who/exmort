@@ -122,7 +122,7 @@ report_module_server <- function(id, rv) {
       report_content <- reactiveVal(NULL)
       report_file_path <- reactiveVal(NULL)
 
-      observeEvent(list(rv$total_prediction, input$selected_sex, input$selected_age_group, input$selected_models,
+      observeEvent(list(rv$total_prediction, rv$review, input$selected_sex, input$selected_age_group, input$selected_models,
                         input$selected_event, input$include_summary, input$include_tables, input$include_plots), {
         previous <- report_file_path()
         if (!is.null(previous)) unlink(previous)
@@ -196,7 +196,7 @@ report_module_server <- function(id, rv) {
             overall_text <- paste0(
               overall_text,
               "<table class='table table-striped table-bordered'>",
-              "<thead><tr><th>Model</th><th>Total Excess Deaths (95% CI)</th><th>Average P-Score (%) (95% CI)</th></tr></thead>",
+              "<thead><tr><th>Model</th><th>Total Excess Deaths (95% prediction interval)</th><th>Cumulative P-Score (%) (95% CI)</th></tr></thead>",
               "<tbody>"
             )
 
@@ -220,7 +220,7 @@ report_module_server <- function(id, rv) {
 
               if (nrow(model_data) > 0 && pscore_col %in% names(model_data)) {
                 model_pscore <- model_data[[pscore_col]][1]
-                if (is_cause_series(model_data) && all(c("P_LOWER", "P_UPPER") %in% names(model_data))) {
+                if (all(c("P_LOWER", "P_UPPER") %in% names(model_data))) {
                   model_pscore_lower <- model_data$P_LOWER[1]
                   model_pscore_upper <- model_data$P_UPPER[1]
                 } else if ("EXCESS_LOWER" %in% names(model_data) && "EXCESS_UPPER" %in% names(model_data) && "TOTAL_EXPECTED" %in% names(model_data)) {
@@ -270,7 +270,7 @@ report_module_server <- function(id, rv) {
                 event_text <- paste0(
                   event_text,
                   "<table class='table table-striped table-bordered'>",
-                  "<thead><tr><th>Model</th><th>Excess Deaths (95% CI)</th><th>P-Score (%) (95% CI)</th></tr></thead><tbody>"
+                  "<thead><tr><th>Model</th><th>Excess Deaths (95% prediction interval)</th><th>P-Score (%) (95% CI)</th></tr></thead><tbody>"
                 )
                 models <- unique(event_data$Model)
                 for (model in models) {
@@ -291,7 +291,7 @@ report_module_server <- function(id, rv) {
                   }
                   if (nrow(model_data) > 0 && pscore_col %in% names(model_data)) {
                     model_pscore <- model_data[[pscore_col]][1]
-                    if (is_cause_series(model_data) && all(c("P_LOWER", "P_UPPER") %in% names(model_data))) {
+                    if (all(c("P_LOWER", "P_UPPER") %in% names(model_data))) {
                       model_pscore_lower <- model_data$P_LOWER[1]
                       model_pscore_upper <- model_data$P_UPPER[1]
                     } else if ("EXCESS_LOWER" %in% names(model_data) && "EXCESS_UPPER" %in% names(model_data) && "TOTAL_EXPECTED" %in% names(model_data)) {
@@ -400,6 +400,26 @@ report_module_server <- function(id, rv) {
             "</div>"
           )
 
+          if ("event_index" %in% names(total_predictions)) {
+            b <- total_predictions[total_predictions$event_index == "0", , drop = FALSE]
+            ev <- total_predictions[total_predictions$event_index != "0" & is.finite(total_predictions$NO_DEATHS), , drop = FALSE]
+            note <- if ("FIT_FAMILY" %in% names(total_predictions) && any(total_predictions$FIT_FAMILY == "Poisson fallback", na.rm = TRUE))
+              "The ZIP option used a Poisson fallback for one or more series." else ""
+            report_html <- paste0(report_html, "<p>Baseline · ", window_label(b), " (", length(unique(period_date(b))),
+              " periods). Events · ", paste(vapply(split(ev, ev$event_index), window_label, character(1)), collapse = " / "),
+              ". Only eligible pre-event observations were used. ", note,
+              if (anyNA(total_predictions$NO_DEATHS)) " Trailing blank periods are excluded from totals." else "", "</p>",
+              "<p>Count intervals use predictive uncertainty. P-score bounds use uncertainty in the expected mean when available. ARIMA P-score bounds are unavailable.</p>")
+            if (!is.null(rv$review) && identical(rv$review$series,
+                paste(total_predictions$AREA[1], input$selected_sex, input$selected_age_group, sep = " · "))) {
+              review <- rv$review
+              tbl <- if (!is.null(review$ranking)) review$ranking else review$rows
+              tbl <- tbl[tbl$Model %in% input$selected_models, , drop = FALSE]
+              if (nrow(tbl)) report_html <- paste0(report_html, "<h3>",
+                if (review$sensitivity) "Baseline sensitivity" else "Historical validation",
+                "</h3>", as.character(knitr::kable(tbl, format = "html", digits = 2, escape = TRUE)))
+            }
+          }
           if ("CAUSE" %in% names(total_predictions) && any(total_predictions$CAUSE != "Total")) {
             report_html <- paste0(
               report_html,

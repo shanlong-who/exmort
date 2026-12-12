@@ -80,7 +80,7 @@ annotate_events_dt <- function(df_date, df_event, period_type = "week") {
     )][, date_valid := !is.na(start_date) & !is.na(end_date)]
 
     # 智能周期类型检测
-    period_type <- if (max(dt_date$PERIOD, na.rm = TRUE) > 12 & period_type == "week") {
+    period_type <- if (period_type == "week") {
         "week"
     } else {
         "month"
@@ -632,7 +632,9 @@ create_period_indicator <- function(mortality_data, event_data) {
         max_period = max(PERIOD, na.rm = TRUE)
     )]
 
-    period_type <- if (period_stats$max_period >= 52) {
+    period_type <- if ("WM_IDENTIFIER" %in% names(death_data) && death_data$WM_IDENTIFIER[1] %in% c("Week", "Month")) {
+        tolower(death_data$WM_IDENTIFIER[1])
+    } else if (period_stats$max_period > 12) {
         "week"
     } else if (between(period_stats$max_period, 1, 12)) {
         "month"

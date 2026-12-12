@@ -70,6 +70,10 @@ methods_module_ui <- function(id) {
         tags$ul(
           style = "margin: 0; padding-left: 20px;",
           tags$li("Select a ", strong("baseline period"), " (commonly the 5 years immediately before the incident, though other ranges can be used)."),
+          tags$li("Only pre-event records train the models. Week 53 keeps its observed count and borrows the seasonal effect of week 52 where applicable."),
+          tags$li("Cumulative intervals use 1,000 joint trajectories. P-score bounds use uncertainty in the expected mean. ARIMA simulates future paths conditional on fitted parameters and omits P-score bounds."),
+          tags$li("Quasi-Poisson uses a moment-matched distribution. Seasonal averages use independent seasonal means shared across years. Intervals are approximate and exclude model selection uncertainty."),
+          tags$li("Historical validation moves forward one year at a time. MASE uses seasonal differences in the training data. Small samples may give unstable rankings."),
           tags$li("Choose one or more ", strong("forecasting models"), " to calculate the expected deaths.")
         )
       )

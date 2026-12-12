@@ -22,4 +22,4 @@ exmort_diagnostics(observed, prediction)
 \item{prediction}{Result of exmort_predict for the observed months in order.}
 }
 \value{A model list, or a data frame of predictions, totals and P-score, or validation counts and mean absolute error, respectively.}
-\description{Fit one monthly series and assess predictions on separate data. Negative binomial limits average conditional quantiles over coefficient uncertainty. Validate empirical coverage before using them in surveillance.}
+\description{Fit one monthly series and assess predictions on separate data. Negative binomial limits use joint coefficient draws and simulated counts. Validate empirical coverage before using them in surveillance.}

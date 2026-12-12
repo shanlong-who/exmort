@@ -13,7 +13,7 @@ plot_prediction_module_ui <- function(id) {
   fluidPage(
     fluidRow(
       column(
-        3,
+        3, class = "em-plot-filters",
         div(
           class = "em-card",
           div(
@@ -27,6 +27,8 @@ plot_prediction_module_ui <- function(id) {
           uiOutput(ns("age_group_selector")),
           hr(),
           p(class = "em-section-label", "Model Selection"),
+          radioButtons(ns("view_mode"), "Chart layout",
+            c("Single model" = "single", "Compare lines" = "compare", "Small multiples" = "panels")),
           uiOutput(ns("model_selector")),
           hr(),
           p(class = "em-section-label", "Time Range Selection"),
@@ -42,7 +44,7 @@ plot_prediction_module_ui <- function(id) {
         )
       ),
       column(
-        9,
+        9, class = "em-plot-main",
         div(
           class = "em-card",
           tabsetPanel(
@@ -102,6 +104,10 @@ plot_prediction_module_server <- function(id, rv) {
     output$model_selector <- renderUI({
       req(rv$total_prediction)
       unique_models <- sort(unique(rv$total_prediction$Model))
+      if (identical(input$view_mode, "single")) {
+        preferred <- if ("Negative Binomial Regression" %in% unique_models) "Negative Binomial Regression" else unique_models[1]
+        return(em_select_filter(ns("selected_models"), "Select Models to Display:", choices = unique_models, selected = preferred))
+      }
       default_selected <- unique_models
       em_check_filter(ns("selected_models"), "Select Models to Display:", choices = unique_models, selected = default_selected)
     })
@@ -113,10 +119,7 @@ plot_prediction_module_server <- function(id, rv) {
       if (nrow(data) == 0) return(NULL)
       max_p <- max(data$PERIOD, na.rm = TRUE)
       data_dates <- data %>%
-        mutate(TimePoint = case_when(
-          max_p > 12 ~ as.Date(paste(YEAR, 1, 1, sep = "-")) + weeks(PERIOD - 1) + days(3),
-          TRUE ~ as.Date(paste(YEAR, PERIOD, 15, sep = "-"))
-        )) %>%
+        mutate(TimePoint = period_date(data)) %>%
         pull(TimePoint)
       if (length(data_dates) == 0) return(NULL)
       date_range <- range(data_dates, na.rm = TRUE)
@@ -130,45 +133,56 @@ plot_prediction_module_server <- function(id, rv) {
       if (nrow(data) == 0) return(data)
       max_period <- max(data$PERIOD, na.rm = TRUE)
       data %>%
-        mutate(TimePoint = case_when(
-          max_period > 12 ~ as.Date(paste(YEAR, 1, 1, sep = "-")) + weeks(PERIOD - 1) + days(3),
-          TRUE ~ as.Date(paste(YEAR, PERIOD, 15, sep = "-"))
-        )) %>%
+        mutate(TimePoint = period_date(data)) %>%
         filter(TimePoint >= input$time_range[1], TimePoint <= input$time_range[2]) %>%
         arrange(TimePoint)
     })
 
+    studio_plot <- function(data, plot_type, selected_sex, selected_age_group, for_plotly) {
+      if (identical(input$view_mode, "compare")) {
+        data$LOWER_LIMIT <- data$UPPER_LIMIT <- NULL
+        plot_type <- sub("_bar", "_line", plot_type)
+      }
+      if (identical(input$view_mode, "panels") && nrow(data)) {
+        chart <- create_mortality_plot(data, plot_type, selected_sex, selected_age_group, FALSE) +
+          ggplot2::facet_wrap(~ Model, ncol = 2) + ggplot2::theme(legend.position = "none",
+            strip.text = ggplot2::element_text(size = 9), axis.text.x = ggplot2::element_text(size = 8, angle = 45))
+        if (for_plotly) return(plotly::ggplotly(chart))
+        return(chart)
+      }
+      create_mortality_plot(data, plot_type, selected_sex, selected_age_group, for_plotly)
+    }
     output$ACMplot <- renderPlotly({
       tryCatch(
-        create_mortality_plot(filtered_total_data(), plot_type = "ACM", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
+        studio_plot(filtered_total_data(), plot_type = "ACM", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
         error = function(e) plot_ly() %>% add_annotations(text = paste("Error:", e$message), x = 0.5, y = 0.5, showarrow = FALSE)
       )
     })
 
     output$EDplot <- renderPlotly({
       tryCatch(
-        create_mortality_plot(filtered_total_data(), plot_type = "ED_bar", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
+        studio_plot(filtered_total_data(), plot_type = "ED_bar", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
         error = function(e) plot_ly() %>% add_annotations(text = paste("Error:", e$message), x = 0.5, y = 0.5, showarrow = FALSE)
       )
     })
 
     output$EDLinePlot <- renderPlotly({
       tryCatch(
-        create_mortality_plot(filtered_total_data(), plot_type = "ED_line", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
+        studio_plot(filtered_total_data(), plot_type = "ED_line", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
         error = function(e) plot_ly() %>% add_annotations(text = paste("Error:", e$message), x = 0.5, y = 0.5, showarrow = FALSE)
       )
     })
 
     output$EPplot <- renderPlotly({
       tryCatch(
-        create_mortality_plot(filtered_total_data(), plot_type = "EP_bar", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
+        studio_plot(filtered_total_data(), plot_type = "EP_bar", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
         error = function(e) plot_ly() %>% add_annotations(text = paste("Error:", e$message), x = 0.5, y = 0.5, showarrow = FALSE)
       )
     })
 
     output$EPLinePlot <- renderPlotly({
       tryCatch(
-        create_mortality_plot(filtered_total_data(), plot_type = "EP_line", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
+        studio_plot(filtered_total_data(), plot_type = "EP_line", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = TRUE),
         error = function(e) plot_ly() %>% add_annotations(text = paste("Error:", e$message), x = 0.5, y = 0.5, showarrow = FALSE)
       )
     })
@@ -176,7 +190,7 @@ plot_prediction_module_server <- function(id, rv) {
     output$downloadACMPlot <- downloadHandler(
       filename = function() paste0("ACM_Plot_", input$selected_sex, "_", input$selected_age_group, "_", Sys.Date(), ".pdf"),
       content = function(file) {
-        plot_obj <- create_mortality_plot(filtered_total_data(), plot_type = "ACM", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = FALSE)
+        plot_obj <- studio_plot(filtered_total_data(), plot_type = "ACM", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = FALSE)
         ggsave(file, plot = plot_obj, device = em_pdf, width = 11, height = 7, units = "in")
       }
     )
@@ -184,7 +198,7 @@ plot_prediction_module_server <- function(id, rv) {
     output$downloadEDPlot <- downloadHandler(
       filename = function() paste0("ExcessDeaths_Plot_", input$selected_sex, "_", input$selected_age_group, "_", Sys.Date(), ".pdf"),
       content = function(file) {
-        plot_obj <- create_mortality_plot(filtered_total_data(), plot_type = "ED_bar", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = FALSE)
+        plot_obj <- studio_plot(filtered_total_data(), plot_type = "ED_bar", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = FALSE)
         ggsave(file, plot = plot_obj, device = em_pdf, width = 11, height = 7, units = "in")
       }
     )
@@ -192,7 +206,7 @@ plot_prediction_module_server <- function(id, rv) {
     output$downloadEPPlot <- downloadHandler(
       filename = function() paste0("PScore_Plot_", input$selected_sex, "_", input$selected_age_group, "_", Sys.Date(), ".pdf"),
       content = function(file) {
-        plot_obj <- create_mortality_plot(filtered_total_data(), plot_type = "EP_bar", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = FALSE)
+        plot_obj <- studio_plot(filtered_total_data(), plot_type = "EP_bar", selected_sex = input$selected_sex, selected_age_group = input$selected_age_group, for_plotly = FALSE)
         ggsave(file, plot = plot_obj, device = em_pdf, width = 11, height = 7, units = "in")
       }
     )

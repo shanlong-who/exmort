@@ -36,12 +36,7 @@ create_plots_html <- function(total_predictions, selected_models) {
     return("<p>No data available for the selected models.</p>")
   }
 
-  max_p <- max(data$PERIOD, na.rm = TRUE)
-  data <- data %>%
-    mutate(TimePoint = case_when(
-      max_p > 12 ~ as.Date(paste(YEAR, 1, 1, sep = "-")) + lubridate::weeks(PERIOD - 1) + lubridate::days(3),
-      TRUE ~ as.Date(paste(YEAR, PERIOD, 15, sep = "-"))
-    ))
+  data$TimePoint <- period_date(data)
 
   headings <- c(ACM = "All Cause Mortality", ED_bar = "Excess Deaths", EP_bar = "P-Score")
   tryCatch({

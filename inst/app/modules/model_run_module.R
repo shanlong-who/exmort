@@ -24,6 +24,7 @@ source_module("modules/cause_analysis.R")
 source_module("modules/model_diagnostics.R")
 source_module("modules/age_aggregation.R")
 source_module("modules/age_controls.R")
+source_module("modules/model_review.R")
 
 model_run_module_ui <- function(id) {
   ns <- NS(id)
@@ -129,6 +130,8 @@ model_run_module_ui <- function(id) {
               )
             ),
             uiOutput(ns("cause_model_banner")),
+            uiOutput(ns("readiness")),
+            h4("Recommended models"),
             div(
               class = "em-model-grid",
               div(
@@ -141,6 +144,19 @@ model_run_module_ui <- function(id) {
                 checkboxInput(ns("model_nb"), "Negative Binomial Regression"),
                 tags$span(class = "em-model-desc", "Regression model for count data with overdispersion, handles variance greater than mean.")
               ),
+              div(
+                class = "em-model-card",
+                checkboxInput(ns("model_gam"), "GAM Spline Model"),
+                tags$span(class = "em-model-desc", "Negative binomial model with a smooth long-term trend and smooth seasonality.")
+              ),
+              div(
+                class = "em-model-card",
+                checkboxInput(ns("model_karlinsky"), "Karlinsky-Kobak Model"),
+                tags$span(class = "em-model-desc", "Linear model with a year trend and fixed effects for the time of year.")
+              )
+            ),
+            tags$details(class = "em-advanced", tags$summary("Advanced models"),
+              div(class = "em-model-grid",
               div(
                 class = "em-model-card",
                 span(class = "em-model-tag", "Linear Trend"),
@@ -164,17 +180,9 @@ model_run_module_ui <- function(id) {
                 span(class = "em-model-tag", "Sparse / Excess Zeros"),
                 checkboxInput(ns("model_zip"), "Zero Inflated Poisson Model"),
                 tags$span(class = "em-model-desc", "Two-component model for count data with excess zeros, combining logistic and Poisson regression.")
-              ),
-              div(
-                class = "em-model-card",
-                checkboxInput(ns("model_gam"), "GAM Spline Model"),
-                tags$span(class = "em-model-desc", "Negative binomial model with a smooth long-term trend and smooth seasonality.")
-              ),
-              div(
-                class = "em-model-card",
-                checkboxInput(ns("model_karlinsky"), "Karlinsky-Kobak Model"),
-                tags$span(class = "em-model-desc", "Linear model with a year trend and fixed effects for the time of year.")
               )
+              )
+
             ),
             actionButton(ns("run"), "Run Model", icon = icon("bolt"), class = "btn-primary btn-block", style = "padding: 11px 18px; font-size: 15px;"),
             hidden(
@@ -204,6 +212,7 @@ model_run_module_ui <- function(id) {
 
           # Persistent In-Page Model Execution Summary Card
           uiOutput(ns("inline_run_summary")),
+          conditionalPanel("output.fitted_ready", ns = ns, review_ui(ns)),
           model_diagnostics_ui(ns("diagnostics"))
         )
       )
@@ -217,6 +226,11 @@ model_run_module_server <- function(id, rv) {
     function(input, output, session) {
       ns <- session$ns
       last_run_log <- reactiveVal(NULL)
+      fitted_data <- reactiveVal(NULL)
+      fitted_keys <- reactiveVal(NULL)
+      output$fitted_ready <- reactive(!is.null(fitted_data()) && !is.null(rv$overall_summary))
+      outputOptions(output, "fitted_ready", suspendWhenHidden = FALSE)
+      review_server(input, output, session, rv, fitted_data, fitted_keys)
       model_diagnostics_server("diagnostics", rv)
       all_cause_controls <- c("model_his_tr", "model_quasipoisson", "model_zip", "model_arima", "model_gam", "model_karlinsky")
 
@@ -305,14 +319,14 @@ model_run_module_server <- function(id, rv) {
       output$sex_selector <- renderUI({
         req(unique_sex())
         choices <- unique_sex()
-        selected <- if ("Total" %in% choices) "Total" else choices
+        selected <- if (any(tolower(choices) == "total")) choices[tolower(choices) == "total"][1] else choices
         em_check_filter(session$ns("sex"), NULL, choices = choices, selected = selected)
       })
 
       output$age_group_selector <- renderUI({
         req(unique_age_group())
         choices <- unique_age_group()
-        selected <- if ("Total" %in% choices) "Total" else choices
+        selected <- if (any(grepl("^(Total|All ages)", choices))) grep("^(Total|All ages)", choices, value = TRUE)[1] else choices
         em_check_filter(session$ns("age_group"), NULL, choices = choices, selected = selected)
       })
 
@@ -345,6 +359,29 @@ model_run_module_server <- function(id, rv) {
           )
       })
 
+      output$readiness <- renderUI({
+        src <- filtered_data()
+        if (inherits(src, "error")) return(div(class = "alert alert-danger", age_error_text(src)))
+        tryCatch({
+          rows <- analysis_rows(src)
+          checks <- lapply(series_groups(rows), function(g) {
+            b <- history_check(g)
+            if (is_cause_series(g)) validate_cause_baseline(g)
+            c(nrow(b), length(validation_windows(g)), if (min(b$NO_DEATHS) < 10) 1 else 0)
+          })
+          m <- do.call(rbind, checks)
+          div(class = "em-banner-info",
+            strong(em_label("Data readiness")), tags$br(),
+            em_label("Baseline period"), " · ", window_label(rows[rows$event_index == "0", ]), tags$br(),
+            em_label("Event period"), " · ", window_label(rows[rows$event_index != "0", ]), tags$br(),
+            if (anyNA(rows$NO_DEATHS)) em_label("Trailing blank periods are forecast only and excluded from totals.") else sprintf(em_tr("%d series. At least %d baseline periods per series. No missing counts in selected rows."), nrow(m), min(m[,1])),
+            tags$br(), if (min(m[,2]) == 0) em_label("Insufficient historical data for model validation.") else
+              sprintf(em_tr("Annual validation windows available per series (minimum) — %d"), min(m[,2])),
+            if (!"POPULATION" %in% names(rows) || anyNA(rows$POPULATION)) p(em_label("Complete population denominators are unavailable. Estimates use death counts.")),
+            if (any(m[,3] > 0)) p(em_label("Small counts. Relative changes can be unstable.")),
+            if (any(grepl("Example holdout", rows$event_name, fixed = TRUE))) p(strong(em_label("Demonstration only. The last year is a sample event. Confirm the dates before interpreting results."))))
+        }, error = function(e) div(class = "alert alert-warning", em_tr(conditionMessage(e))))
+      })
       progress_value <- reactiveVal(0)
       progress_message <- reactiveVal("")
 
@@ -386,6 +423,13 @@ model_run_module_server <- function(id, rv) {
         return(selected_models)
       })
 
+      observeEvent(list(rv$merged_data_ext, input$sex, input$age_group, input$age_mode, input$age_parts, input$reported_age, get_selected_models()), {
+        clear_mortality_results(rv)
+        last_run_log(NULL)
+        fitted_data(NULL)
+        fitted_keys(NULL)
+        rv$review <- NULL
+      }, priority = 100, ignoreInit = TRUE)
       model_results <- eventReactive(input$run, {
         selected_models <- get_selected_models()
         message("Selected models: ", paste(selected_models, collapse = ", "))
@@ -410,6 +454,7 @@ model_run_module_server <- function(id, rv) {
         }
         if (is_cause_series(data)) {
           validation_error <- tryCatch({
+            data <- analysis_rows(data)
             for (group in dplyr::group_split(dplyr::group_by(data, AREA, SEX, AGE_GROUP))) validate_cause_baseline(group)
             NULL
           }, error = function(e) conditionMessage(e))
@@ -429,309 +474,55 @@ model_run_module_server <- function(id, rv) {
           return(NULL)
         }
 
+        fitted_data(NULL)
+        fitted_keys(NULL)
+        rv$review <- NULL
+        clear_mortality_results(rv)
         results <- list()
-        errors_map <- list()
-        num_selected_models <- length(selected_models)
-        progress_increment <- if (num_selected_models > 0) 80 / num_selected_models else 0
-        current_progress <- 10
-
-        # 1. Historical Average
-        if ("Historical Average" %in% selected_models) {
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Running Historical Average model...")
-          results$hist <- tryCatch({
-            result <- if (is_cause_series(data)) run_cause_model(data, "hist") else fcn_hist(data)
-            if (is.null(result) || !is.data.frame(result)) dplyr::tibble() else dplyr::as_tibble(result)
-          }, error = function(e) {
-            errors_map[["Historical Average"]] <<- conditionMessage(e)
-            dplyr::tibble()
-          })
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Historical Average model completed")
+        status <- list()
+        keys <- unlist(model_result_keys[selected_models], use.names = TRUE)
+        order_keys <- c("hist", "his_tr", "nb", "quasipoisson", "zip", "arima", "gam", "karlinsky")
+        for (key in intersect(order_keys, keys)) {
+          method <- names(keys)[keys == key][1]
+          updateProgress(10 + floor(80 * length(status) / length(keys)), em_tr(method))
+          fit <- tryCatch(fit_checked(data, key), error = identity)
+          ok <- !inherits(fit, "error")
+          note <- if (ok) attr(fit, "notes") else conditionMessage(fit)
+          if (ok) results[[key]] <- fit
+          status[[method]] <- data.frame(Model = method, Succeeded = ok,
+            Status = if (!ok) "Failed" else if (length(note)) "Completed with warnings" else "Successful",
+            Error = paste(vapply(note, em_tr, character(1)), collapse = " "))
         }
-
-        # 2. Historical Average and Trend Model
-        if ("Historical Average and Trend Model" %in% selected_models) {
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Running Historical Average and Trend Model...")
-          results$his_tr <- tryCatch({
-            result <- fcn_his_tr(data)
-            if (is.null(result) || !is.data.frame(result)) dplyr::tibble() else dplyr::as_tibble(result)
-          }, error = function(e) {
-            errors_map[["Historical Average and Trend Model"]] <<- conditionMessage(e)
-            dplyr::tibble()
-          })
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Historical Average and Trend Model completed")
-        }
-
-        # 3. Negative Binomial Regression
-        if ("Negative Binomial Regression" %in% selected_models) {
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Running Negative Binomial Regression model...")
-          results$nb <- tryCatch({
-            model_result <- if (is_cause_series(data)) run_cause_model(data, "nb") else fcn_nb(data)
-            if (is.null(model_result) || !is.data.frame(model_result)) dplyr::tibble() else dplyr::as_tibble(model_result)
-          }, error = function(e) {
-            errors_map[["Negative Binomial Regression"]] <<- conditionMessage(e)
-            dplyr::tibble()
-          })
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Negative Binomial Regression model completed")
-        }
-
-        # 4. Quasi-Poisson Model
-        if ("Quasi-Poisson Model" %in% selected_models) {
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Running Quasi-Poisson Model...")
-          results$quasipoisson <- tryCatch({
-            result <- fcn_quasipoisson(data)
-            if (is.null(result) || !is.data.frame(result)) dplyr::tibble() else dplyr::as_tibble(result)
-          }, error = function(e) {
-            errors_map[["Quasi-Poisson Model"]] <<- conditionMessage(e)
-            dplyr::tibble()
-          })
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Quasi-Poisson Model completed")
-        }
-
-        # 5. Zero Inflated Poisson Model
-        if ("Zero Inflated Poisson Model" %in% selected_models) {
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Running Zero Inflated Poisson Model...")
-          results$zip <- tryCatch({
-            result <- fcn_zip(data)
-            if (is.null(result) || !is.data.frame(result)) dplyr::tibble() else dplyr::as_tibble(result)
-          }, error = function(e) {
-            errors_map[["Zero Inflated Poisson Model"]] <<- conditionMessage(e)
-            dplyr::tibble()
-          })
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Zero Inflated Poisson Model completed")
-        }
-
-        # 6. ARIMA/SARIMA Model
-        if ("ARIMA/SARIMA Model" %in% selected_models) {
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "Running ARIMA/SARIMA Model...")
-          results$arima <- tryCatch({
-            arima_result <- fcn_arima(data)
-            if (is.null(arima_result) || !is.data.frame(arima_result)) dplyr::tibble() else dplyr::as_tibble(arima_result)
-          }, error = function(e) {
-            errors_map[["ARIMA/SARIMA Model"]] <<- conditionMessage(e)
-            dplyr::tibble()
-          })
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), "ARIMA/SARIMA Model completed")
-        }
-
-        reference_models <- list("GAM Spline Model" = fcn_gam, "Karlinsky-Kobak Model" = fcn_karlinsky)
-        for (method in intersect(selected_models, names(reference_models))) {
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), method)
-          results[[model_result_keys[[method]]]] <- tryCatch({
-            result <- reference_models[[method]](data)
-            if (is.data.frame(result)) dplyr::as_tibble(result) else dplyr::tibble()
-          }, error = function(e) {
-            errors_map[[method]] <<- conditionMessage(e)
-            dplyr::tibble()
-          })
-          current_progress <- current_progress + progress_increment / 2
-          updateProgress(floor(current_progress), method)
-        }
-
-        updateProgress(95, "Processing results...")
-
-        status_df <- data.frame(
-          Model = selected_models,
-          Succeeded = vapply(selected_models, function(m) {
-            rk <- model_result_keys[[m]]
-            res <- results[[rk]]
-            if (is.data.frame(res)) nrow(res) > 0L else is.data.frame(res$predictions) && nrow(res$predictions) > 0L
-          }, logical(1)),
-          Error = vapply(selected_models, function(m) {
-            rk <- model_result_keys[[m]]
-            res <- results[[rk]]
-            err_attr <- if (!is.null(res)) attr(res, "error_message") else NULL
-            err_val <- errors_map[[m]] %||% err_attr %||% ""
-            as.character(err_val)
-          }, character(1)),
-          stringsAsFactors = FALSE
-        )
+        status_df <- dplyr::bind_rows(status)
         last_run_log(status_df)
-        successful <- status_df$Model[status_df$Succeeded]
-        rv$model_aic <- if (length(successful)) {
-          keys <- unlist(model_result_keys[successful], use.names = FALSE)
-          summarize_count_aic(results[keys], successful)
-        } else NULL
-
-        if (age$combined() && !is.null(rv$model_aic)) {
+        rv$fit_status <- status_df
+        if (!length(results)) {
+          showNotification(em_tr("No valid results. Check the model status below."), type = "error")
+          return(NULL)
+        }
+        labels <- selected_models[selected_models %in% status_df$Model[status_df$Succeeded]]
+        rv$model_aic <- summarize_count_aic(results[unname(keys[labels])], labels)
+        if (age$combined()) {
           rv$model_aic$AGE_GROUP <- unique(data$AGE_GROUP)
           rv$model_aic$SEX <- paste(unique(data$SEX), collapse = ", ")
         }
-        successful_models_exist <- any(status_df$Succeeded)
-
-        if (successful_models_exist) {
-          success_count <- sum(status_df$Succeeded)
-          total_count <- nrow(status_df)
-
-          showNotification(
-            sprintf(em_tr("%d of %d models completed successfully"), success_count, total_count),
-            type = if (success_count == total_count) "message" else "warning",
-            duration = 5
-          )
-
-          combined_results <- NULL
-          for (method in selected_models) {
-            result_key <- model_result_keys[[method]]
-            if (!is.null(result_key) && !is.null(results[[result_key]])) {
-              current_model_output <- results[[result_key]]
-              if (is.data.frame(current_model_output) && nrow(current_model_output) > 0) {
-                current_results_df <- dplyr::mutate(current_model_output, Model = method)
-                combined_results <- dplyr::bind_rows(combined_results, current_results_df)
-              } else if (is.list(current_model_output) && !is.null(current_model_output$predictions) &&
-                         is.data.frame(current_model_output$predictions) && nrow(current_model_output$predictions) > 0) {
-                current_results_df <- dplyr::mutate(current_model_output$predictions, Model = method)
-                combined_results <- dplyr::bind_rows(combined_results, current_results_df)
-              }
-            }
-          }
-
-          if (!is.null(combined_results) && nrow(combined_results) > 0) {
-            possible_integer_cols <- c(
-              "NO_DEATHS", "EXP_DEATHS", "ESTIMATE", "LOWER_LIMIT", "UPPER_LIMIT", "EXCESS_DEATHS",
-              "TOTAL_EXPECTED", "TOTAL_EXCESS", "TOTAL_SE", "EXCESS_LOWER", "EXCESS_UPPER"
-            )
-            existing_integer_cols <- intersect(names(combined_results), possible_integer_cols)
-
-            combined_results <- combined_results %>%
-              mutate(across(all_of(existing_integer_cols), as.numeric))
-
-            if (age$combined()) {
-              combined_results <- age_prediction_metrics(combined_results, data, is_cause_series(data))
-            } else if ("P_SCORE" %in% names(combined_results) && !is_cause_series(data)) {
-              combined_results <- combined_results %>% mutate(P_SCORE = round(as.numeric(P_SCORE), 2))
-              if ("P_LOWER" %in% names(combined_results)) combined_results <- combined_results %>% mutate(P_LOWER = round(as.numeric(P_LOWER), 2))
-              if ("P_UPPER" %in% names(combined_results)) combined_results <- combined_results %>% mutate(P_UPPER = round(as.numeric(P_UPPER), 2))
-            } else if (!"P_SCORE" %in% names(combined_results) && all(c("EXCESS_DEATHS", "EXP_DEATHS") %in% names(combined_results))) {
-              combined_results <- combined_results %>%
-                mutate(P_SCORE = ifelse(EXP_DEATHS > 0, round(100 * EXCESS_DEATHS / EXP_DEATHS, 2), NA_real_))
-              if (all(c("LOWER_LIMIT", "UPPER_LIMIT", "NO_DEATHS") %in% names(combined_results))) {
-                combined_results <- combined_results %>%
-                  mutate(
-                    P_LOWER = round(100 * (LOWER_LIMIT - EXP_DEATHS) / EXP_DEATHS, 2),
-                    P_UPPER = round(100 * (UPPER_LIMIT - EXP_DEATHS) / EXP_DEATHS, 2)
-                  )
-              }
-            }
-
-            if (!age$combined() && !is_cause_series(data)) {
-              combined_results <- combined_results %>%
-                mutate(across(all_of(existing_integer_cols), round))
-            }
-
-            cols_to_remove <- intersect(names(combined_results), c("DATE_TO_SPECIFY_WEEK", "SE_IDENTIFIER"))
-            if (length(cols_to_remove) > 0) {
-              combined_results <- combined_results %>% select(-all_of(cols_to_remove))
-            }
-
-            desired_cols <- c(
-              "WM_IDENTIFIER", "YEAR", "PERIOD", "SEX", "AGE_GROUP",
-              "NO_DEATHS", "EXP_DEATHS", "LOWER_LIMIT", "UPPER_LIMIT",
-              "EXCESS_DEATHS", "P_SCORE", "P_LOWER", "P_UPPER",
-              "event_index", "event_name", "SERIES", "Model"
-            )
-            final_cols <- intersect(desired_cols, names(combined_results))
-            remaining_cols <- setdiff(names(combined_results), final_cols)
-            final_cols <- c(final_cols, remaining_cols)
-
-            rv$total_prediction <- combined_results %>% select(all_of(final_cols))
-          } else {
-            rv$total_prediction <- dplyr::tibble()
-          }
-
-          # summary_by_event
-          all_summaries_by_event <- list()
-          for (method in selected_models) {
-            result_key <- model_result_keys[[method]]
-            if (!is.null(result_key) && !is.null(results[[result_key]])) {
-              current_model_output <- results[[result_key]]
-              if (!is.null(attr(current_model_output, "summary_by_event")) && is.data.frame(attr(current_model_output, "summary_by_event"))) {
-                summary_df <- attr(current_model_output, "summary_by_event")
-                if (nrow(summary_df) > 0) all_summaries_by_event[[method]] <- dplyr::mutate(summary_df, Model = method)
-              } else if (is.list(current_model_output) && !is.null(current_model_output$summary_by_event) && is.data.frame(current_model_output$summary_by_event)) {
-                summary_df <- current_model_output$summary_by_event
-                if (nrow(summary_df) > 0) all_summaries_by_event[[method]] <- dplyr::mutate(summary_df, Model = method)
-              }
-            }
-          }
-
-          possible_integer_cols_sum <- c(
-            "observed", "expected", "excess", "excess_lower", "excess_upper",
-            "TOTAL_EXPECTED", "TOTAL_EXCESS", "TOTAL_SE", "EXCESS_LOWER", "EXCESS_UPPER"
-          )
-          possible_decimal_cols_sum <- c("p_score", "p_score_lower", "p_score_upper", "P_SCORE")
-
-          if (length(all_summaries_by_event) > 0) {
-            combined_summary <- dplyr::bind_rows(all_summaries_by_event)
-            existing_integer_cols_sum <- intersect(names(combined_summary), possible_integer_cols_sum)
-            existing_decimal_cols_sum <- intersect(names(combined_summary), possible_decimal_cols_sum)
-
-            if (length(existing_integer_cols_sum) > 0 && !is_cause_series(data)) {
-              combined_summary <- combined_summary %>%
-                mutate(across(all_of(existing_integer_cols_sum), ~ round(as.numeric(.))))
-            }
-            if (!is_cause_series(data) && length(existing_decimal_cols_sum) > 0) {
-              combined_summary <- combined_summary %>%
-                mutate(across(all_of(existing_decimal_cols_sum), ~ round(as.numeric(.), 2)))
-            }
-            rv$summary_by_event <- combined_summary
-          } else {
-            rv$summary_by_event <- dplyr::tibble()
-          }
-
-          # overall_summary
-          all_overall_summaries <- list()
-          for (method in selected_models) {
-            result_key <- model_result_keys[[method]]
-            if (!is.null(result_key) && !is.null(results[[result_key]])) {
-              current_model_output <- results[[result_key]]
-              if (!is.null(attr(current_model_output, "overall_summary")) && is.data.frame(attr(current_model_output, "overall_summary"))) {
-                overall_df <- attr(current_model_output, "overall_summary")
-                if (nrow(overall_df) > 0) all_overall_summaries[[method]] <- dplyr::mutate(overall_df, Model = method)
-              } else if (is.list(current_model_output) && !is.null(current_model_output$overall_summary) && is.data.frame(current_model_output$overall_summary)) {
-                overall_df <- current_model_output$overall_summary
-                if (nrow(overall_df) > 0) all_overall_summaries[[method]] <- dplyr::mutate(overall_df, Model = method)
-              }
-            }
-          }
-          if (length(all_overall_summaries) > 0) {
-            combined_overall <- dplyr::bind_rows(all_overall_summaries)
-            existing_int_ov <- intersect(names(combined_overall), possible_integer_cols_sum)
-            existing_dec_ov <- intersect(names(combined_overall), possible_decimal_cols_sum)
-            if (length(existing_int_ov) > 0 && !is_cause_series(data)) {
-              combined_overall <- combined_overall %>%
-                mutate(across(all_of(existing_int_ov), ~ round(as.numeric(.))))
-            }
-            if (!is_cause_series(data) && length(existing_dec_ov) > 0) {
-              combined_overall <- combined_overall %>%
-                mutate(across(all_of(existing_dec_ov), ~ round(as.numeric(.), 2)))
-            }
-            rv$overall_summary <- combined_overall
-          } else {
-            rv$overall_summary <- dplyr::tibble()
-          }
-        } else {
-          rv$total_prediction <- dplyr::tibble()
-          rv$summary_by_event <- dplyr::tibble()
-          rv$overall_summary <- dplyr::tibble()
-          showNotification(
-            em_tr("None of the selected models produced any output. Please check your data and model configurations."),
-            type = "error",
-            duration = 10
-          )
+        stack <- function(field = NULL) {
+          dplyr::bind_rows(lapply(labels, function(label) {
+            z <- results[[keys[[label]]]]
+            if (!is.null(field)) z <- attr(z, field)
+            if (is.null(field) && age$combined()) z <- age_prediction_metrics(z, analysis_rows(data), is_cause_series(data))
+            for (a in c("summary_by_event", "overall_summary", "count_aic", "notes")) attr(z, a) <- NULL
+            z$Model <- label
+            z
+          }))
         }
-
+        rv$total_prediction <- stack()
+        rv$summary_by_event <- stack("summary_by_event")
+        rv$overall_summary <- stack("overall_summary")
+        fitted_data(analysis_rows(data))
+        fitted_keys(keys)
+        showNotification(sprintf(em_tr("%d of %d models completed"), length(results), length(keys)),
+          type = if (all(status_df$Status == "Successful")) "message" else "warning")
         updateProgress(100, "All calculations completed!")
         return(results)
       })
@@ -742,13 +533,21 @@ model_run_module_server <- function(id, rv) {
         has_ov <- !is.null(rv$overall_summary) && nrow(rv$overall_summary) > 0
         if (is.null(log_df) && !has_ov) return(NULL)
 
+        headline <- NULL
         ov_preview <- NULL
         if (has_ov) {
           ov <- rv$overall_summary
-          if ("SEX" %in% names(ov) && "Total" %in% ov$SEX) ov <- ov[ov$SEX == "Total", , drop = FALSE]
+          if (any(tolower(ov$SEX) == "total")) ov <- ov[tolower(ov$SEX) == "total", , drop = FALSE]
           if ("AGE_GROUP" %in% names(ov) && "Total" %in% ov$AGE_GROUP) ov <- ov[ov$AGE_GROUP == "Total", , drop = FALSE]
-          if ("AREA" %in% names(ov)) ov <- ov[ov$AREA == ov$AREA[1], , drop = FALSE]
 
+          lead <- ov[if ("Negative Binomial Regression" %in% ov$Model) match("Negative Binomial Regression", ov$Model) else 1L, ]
+          headline <- if (!anyDuplicated(ov$Model)) tagList(
+            strong(paste(em_tr(lead$Model), lead$SEX, lead$AGE_GROUP, lead$AREA, sep = " · ")),
+            div(class = "em-stats", lapply(c("TOTAL_DEATHS","TOTAL_EXPECTED","TOTAL_EXCESS","P_SCORE"), function(k) {
+              value <- lead[[k]]
+              tagList(div(strong(if (!is.finite(value)) "—" else if (k == "P_SCORE") sprintf("%.2f%%", value) else format(round(value), big.mark = ",")),
+                span(em_tr(switch(k, TOTAL_DEATHS = "Recorded deaths", TOTAL_EXPECTED = "Expected deaths", TOTAL_EXCESS = "Excess deaths", "P-score (%)")))))
+            })))
           rows_ui <- lapply(seq_len(nrow(ov)), function(i) {
             r <- ov[i, ]
             obs_txt <- if ("TOTAL_DEATHS" %in% names(r)) format(round(r$TOTAL_DEATHS, 1), big.mark = ",") else "—"
@@ -765,7 +564,7 @@ model_run_module_server <- function(id, rv) {
             } else "—"
 
             tags$tr(
-              tags$td(strong(em_tr(as.character(r$Model)))),
+              tags$td(strong(em_tr(as.character(r$Model))), tags$br(), paste(r$AREA, r$SEX, r$AGE_GROUP, sep = " · ")),
               tags$td(class = "em-tabular", obs_txt),
               tags$td(class = "em-tabular", exp_txt),
               tags$td(class = "em-tabular", style = if (!is.na(exc_val) && exc_val > 0) "color:#DC2626; font-weight:650;" else "color:#059669; font-weight:650;", exc_txt),
@@ -781,10 +580,10 @@ model_run_module_server <- function(id, rv) {
               tags$thead(
                 tags$tr(
                   tags$th(em_tr("Model")),
-                  tags$th(em_tr("TOTAL_DEATHS")),
-                  tags$th(em_tr("TOTAL_EXPECTED")),
-                  tags$th(paste0(em_tr("TOTAL_EXCESS"), " (95% CI)")),
-                  tags$th(em_tr("P_SCORE (%)"))
+                  tags$th(em_tr("Recorded deaths")),
+                  tags$th(em_tr("Expected deaths")),
+                  tags$th(em_tr("Excess deaths (95% prediction interval)")),
+                  tags$th(em_tr("P-score (%)"))
                 )
               ),
               tags$tbody(rows_ui)
@@ -799,11 +598,11 @@ model_run_module_server <- function(id, rv) {
               ok <- log_df$Succeeded[i]
               err <- log_df$Error[i]
               span(
-                class = paste("em-chip", if (ok) "em-chip-success" else "em-chip-excess"),
+                class = paste("em-chip", if (!ok) "em-chip-excess" else if (nzchar(err)) "em-chip-pending" else "em-chip-success"),
                 title = if (!ok && nzchar(err)) err else NULL,
-                icon(if (ok) "check" else "times"),
+                icon(if (!ok) "times" else if (nzchar(err)) "triangle-exclamation" else "check"),
                 em_tr(log_df$Model[i]),
-                if (!ok && nzchar(err)) paste0(": ", em_tr(err))
+                paste(" · ", em_tr(log_df$Status[i])), if (nzchar(err)) paste(" — ", err)
               )
             })
           )
@@ -826,6 +625,7 @@ model_run_module_server <- function(id, rv) {
             }
           ),
           status_badges,
+          if (has_ov) headline,
           ov_preview
         )
       })

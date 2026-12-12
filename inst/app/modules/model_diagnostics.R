@@ -81,11 +81,17 @@ model_diagnostics_server <- function(id, rv) {
     aic_filename <- function() paste0("Model_AIC_", Sys.Date(), ".xlsx")
     write_aic <- function(file) {
       req(rv$model_aic)
-      openxlsx::write.xlsx(rv$model_aic, file, rowNames = FALSE)
+      sheets <- list(AIC = rv$model_aic)
+      if (!is.null(rv$fit_status)) sheets$Status <- rv$fit_status
+      if (!is.null(rv$review)) {
+        if (!is.null(rv$review$ranking)) sheets$Validation <- rv$review$ranking
+        sheets$Scenarios <- data.frame(Series = rv$review$series, rv$review$rows)
+      }
+      openxlsx::write.xlsx(sheets, file, rowNames = FALSE)
     }
     if (em_runs_in_browser()) {
       prepared <- reactiveVal(NULL)
-      observeEvent(rv$model_aic, prepared(NULL), ignoreNULL = FALSE)
+      observeEvent(list(rv$model_aic, rv$review), prepared(NULL), ignoreNULL = FALSE)
       output$aic_file <- renderUI(prepared())
       observeEvent(input$download_aic_browser, {
         file <- tempfile(fileext = ".xlsx")

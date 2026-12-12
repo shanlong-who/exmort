@@ -146,16 +146,12 @@ can be added without double counting.
 
 ## Decide what the baseline contains
 
-The models use rows marked `event_index == "0"` as the baseline. Therefore,
-**every non-event period in the loaded series can contribute**, including
-periods after the final event. Selecting a workbook and event calendar is
-part of specifying the baseline.
-
-If your intended baseline is entirely before an event, prepare an input
-series that covers that baseline and the event period of interest, without
-unwanted later non-event observations. If you keep later observations,
-explain why they represent an appropriate baseline. Review all unlabelled
-gaps between events as well.
+Only periods preceding the first event and inside the selected baseline
+train the models. Excluded dates, gaps between events and post-event records
+are never used for training. The app retains the full observed count for
+an overlapping week or month. Avoid overlapping event windows. Week 53
+remains a separate observation and shares week 52's seasonal effect in
+models with explicit seasonal predictors.
 
 Use several comparable years where possible. A short series, changing
 registration coverage, incomplete recent reporting or a change in age-group

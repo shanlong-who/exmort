@@ -194,15 +194,15 @@ calculate_summary_by_event <- function(out_data) {
             group_by(COUNTRY, ISO3, WM_IDENTIFIER, SEX, AGE_GROUP, AREA, CAUSE, event_index, event_name) %>%
             reframe(
                 TOTAL_DEATHS = sum(NO_DEATHS, na.rm = TRUE),
-                TOTAL_EXPECTED = sum(EXP_DEATHS, na.rm = TRUE),
-                TOTAL_EXCESS = sum(NO_DEATHS - EXP_DEATHS, na.rm = TRUE),
-                # 从置信区间反向计算标准误差并计算总方差
-                TOTAL_SE = sqrt(sum(((UPPER_LIMIT - LOWER_LIMIT) / (1.96*2))^2, na.rm = TRUE))
+                TOTAL_EXPECTED = sum(EXP_DEATHS),
+                TOTAL_EXCESS = sum(NO_DEATHS - EXP_DEATHS),
+                # Marginal limits cannot identify uncertainty for a sum.
+                TOTAL_SE = NA_real_
             ) %>%
             mutate(
                 EXCESS_LOWER = TOTAL_EXCESS - 1.96 * TOTAL_SE,
                 EXCESS_UPPER = TOTAL_EXCESS + 1.96 * TOTAL_SE,
-                P_SCORE = 100 * TOTAL_EXCESS / TOTAL_EXPECTED
+                P_SCORE = ifelse(TOTAL_EXPECTED > 0, 100 * TOTAL_EXCESS / TOTAL_EXPECTED, NA_real_)
             )
 
         message("[DEBUG] calculate_summary_by_event completed with result dimensions: ", nrow(summary_by_event), " x ", ncol(summary_by_event))
@@ -274,15 +274,15 @@ calculate_overall_summary <- function(out_data) {
             group_by(COUNTRY, ISO3, WM_IDENTIFIER, SEX, AGE_GROUP, AREA, CAUSE) %>%
             reframe(
                 TOTAL_DEATHS = sum(NO_DEATHS, na.rm = TRUE),
-                TOTAL_EXPECTED = sum(EXP_DEATHS, na.rm = TRUE),
-                TOTAL_EXCESS = sum(NO_DEATHS - EXP_DEATHS, na.rm = TRUE),
-                # 从置信区间反向计算标准误差并计算总方差
-                TOTAL_SE = sqrt(sum(((UPPER_LIMIT - LOWER_LIMIT) / (2*1.96))^2, na.rm = TRUE))
+                TOTAL_EXPECTED = sum(EXP_DEATHS),
+                TOTAL_EXCESS = sum(NO_DEATHS - EXP_DEATHS),
+                # Marginal limits cannot identify uncertainty for a sum.
+                TOTAL_SE = NA_real_
             ) %>%
             mutate(
                 EXCESS_LOWER = TOTAL_EXCESS - 1.96 * TOTAL_SE,
                 EXCESS_UPPER = TOTAL_EXCESS + 1.96 * TOTAL_SE,
-                P_SCORE = 100 * TOTAL_EXCESS / TOTAL_EXPECTED,
+                P_SCORE = ifelse(TOTAL_EXPECTED > 0, 100 * TOTAL_EXCESS / TOTAL_EXPECTED, NA_real_),
                 event_name = "All Events",
                 event_index = "999"
             )

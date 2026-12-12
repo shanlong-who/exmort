@@ -81,11 +81,10 @@ Open **Data → View Data** and inspect the processed mortality table, event
 calendar and merged table. Check the area, age group, sex, year, period and
 death counts. Use **Data Summary** to check the time coverage and totals.
 
-The app attaches an `event_index` to each period. A value of `0` means that
-the period is outside the supplied events. **The current models use these
-non-event rows as their baseline.** This can include data after an event ends.
-Control the input time range and calendar deliberately; there is no separate
-baseline-date selector in this version.
+In **Analysis settings**, apply the COVID-19 preset or edit the baseline
+and event dates. The app marks eligible pre-event rows with `event_index`
+equal to zero. Excluded records remain visible with a blank event index.
+Review the active dates before selecting a model.
 
 ### 3. Run a small model comparison
 

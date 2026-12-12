@@ -1,5 +1,5 @@
 # Shared monthly numerical engine for the calculator, dashboard and snapshot publisher.
-exmort_engine <- "monthly-1"
+exmort_engine <- "monthly-2"
 
 monthly_frame <- function(data, observed = TRUE) {
   fields <- c("YEAR", "PERIOD", if (observed) "NO_DEATHS")
@@ -19,7 +19,7 @@ period_means <- function(data, n) {
   index <- as.character(seq_len(n))
   means <- as.numeric(tapply(data$NO_DEATHS, data$PERIOD, mean, na.rm = TRUE)[index])
   variance <- as.numeric(tapply(data$NO_DEATHS, data$PERIOD, stats::var, na.rm = TRUE)[index])
-  count <- as.numeric(tapply(data$NO_DEATHS, data$PERIOD, length)[index])
+  count <- as.numeric(tapply(data$NO_DEATHS, data$PERIOD, function(x) sum(is.finite(x)))[index])
   margin <- stats::qnorm(.975) * sqrt(variance * (1 + 1 / count))
   list(ave_deaths = means, ave_deaths_lower = means - margin, ave_deaths_upper = means + margin)
 }
@@ -31,16 +31,49 @@ fit_monthly_nb <- function(data) {
             knots = list(PERIOD = c(0, 12)), method = "REML", family = mgcv::nb(), data = data)
 }
 
-predict_count_nb <- function(fit, data) {
-  estimates <- mgcv::predict.gam(fit, newdata = data, se.fit = TRUE)
-  theta <- fit$family$getTheta(TRUE)
-  draws <- withr::with_seed(1, matrix(stats::rnorm(1000 * nrow(data),
-    mean = estimates$fit, sd = estimates$se.fit), ncol = 1000))
-  # Retain the calculator's mean of conditional quantiles. Coverage is audited separately.
-  bound <- function(probability) {
-    apply(draws, 1, function(x) mean(stats::qnbinom(probability, mu = exp(x), size = theta)))
+# Draw one coefficient vector per trajectory to retain cross-period covariance.
+count_paths <- function(fit, data, n = 1000L, kind = "nb") {
+  design <- if (inherits(fit, "gam")) {
+    mgcv::predict.gam(fit, newdata = data, type = "lpmatrix")
+  } else {
+    stats::model.matrix(stats::delete.response(stats::terms(fit)), data)
   }
-  data.frame(EXP_DEATHS = bound(.5), LOWER_LIMIT = bound(.025), UPPER_LIMIT = bound(.975))
+  beta <- mgcv::rmvn(n, stats::coef(fit), stats::vcov(fit))
+  eta <- design %*% t(beta)
+  if (kind != "linear") eta <- eta + data$logdays
+  estimate <- as.numeric(stats::predict(fit, newdata = data, type = "response"))
+  if (kind == "linear") {
+    means <- pmax(eta, 0)
+    predictive <- pmax(eta + stats::rnorm(length(eta), sd = stats::sigma(fit)), 0)
+  } else if (kind == "zip") {
+    means <- matrix(fit$family$predict(fit$family, eta = as.vector(eta))[[1]], nrow(data))
+    predictive <- matrix(fit$family$rd(as.vector(eta), 1, 1), nrow(data))
+  } else {
+    means <- exp(eta)
+    if (any(!is.finite(means))) stop("Unstable fitted trajectory.")
+    values <- if (kind == "nb") {
+      stats::rnbinom(length(eta), mu = means, size = fit$family$getTheta(TRUE))
+    } else if (kind == "quasi") {
+      # Moment-matched count distribution for overdispersed quasi-Poisson.
+      phi <- summary(fit)$dispersion
+      if (phi > 1) stats::rnbinom(length(eta), mu = means, size = means / (phi - 1)) else
+        pmax(0, round(stats::rnorm(length(eta), means, sqrt(phi * means))))
+    } else stats::rpois(length(eta), means)
+    predictive <- matrix(values, nrow(data))
+  }
+  if (any(!is.finite(predictive)) || any(!is.finite(means)) || any(!is.finite(estimate)))
+    stop("Unstable model predictions. Check the baseline and selected stratum.")
+  list(point = pmax(0, estimate), mean = means, predictive = predictive)
+}
+
+path_limits <- function(x) {
+  t(apply(x, 1L, stats::quantile, probs = c(.025, .975), names = FALSE))
+}
+
+predict_count_nb <- function(fit, data) {
+  paths <- withr::with_seed(1, count_paths(fit, data))
+  bounds <- path_limits(paths$predictive)
+  data.frame(EXP_DEATHS = paths$point, LOWER_LIMIT = bounds[, 1], UPPER_LIMIT = bounds[, 2])
 }
 
 exmort_fit <- function(baseline, model = c("nb", "historical")) {

@@ -47,12 +47,11 @@ help_resources_module_ui <- function(id) {
             h4("3 Key Points & Tips"),
             h5("3.1 Data Input & Event-Period Consistency"),
             p(
-              "Define the event period precisely; training data should exclude that period ",
-              "and any abnormal post-event weeks unless they truly represent a new baseline."
+              "Use Analysis settings to confirm the baseline and event. Only periods before the first event can train the models."
             ),
             div(
               class = "em-banner-info",
-              "Tip: mis-setting the event period (e.g. including data to Dec 2023 when analysing up to Aug 2023) will under-estimate excess mortality."
+              "The COVID-19 preset uses the available part of 2015–2019 for training and 2020–2022 for analysis."
             ),
             tags$ul(
               li(
@@ -71,10 +70,10 @@ help_resources_module_ui <- function(id) {
               li("Keep the definition consistent across all analyses unless justified.")
             ),
 
-            h5("3.3 Including post-event data in training"),
+            h5("3.3 Check the forecast"),
             tags$ul(
-              li("May distort baseline if trends shifted after the event."),
-              li("Generally avoid unless mortality clearly returned to normal.")
+              li("Run historical validation on earlier years."),
+              li("Compare alternative baselines and review the warnings before reporting.")
             ),
 
             h4("4 Conclusion"),

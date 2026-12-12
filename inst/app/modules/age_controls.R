@@ -47,7 +47,13 @@ age_controls_server <- function(input, output, session, rv_data) {
         if (!any(bands()$total)) stop("No reported all-ages record is available.")
         if (!all(chosen() %in% bands()$group[bands()$total])) stop("Select a reported all-ages record.")
       }
-      aggregate_age_series(dplyr::filter(rv_data(), SEX %in% input$sex), chosen())
+      x <- dplyr::filter(rv_data(), SEX %in% input$sex)
+      if (anyNA(x$event_index)) {
+        # Only explicitly excluded dates may bridge a gap.
+        skip <- unique(period_date(x[is.na(x$event_index), , drop = FALSE]))
+        x <- x[!is.na(x$event_index), , drop = FALSE]
+        aggregate_age_series(x, chosen(), excluded_dates = skip)
+      } else aggregate_age_series(x, chosen())
     }, error = identity)
   })
   output$age_coverage <- shiny::renderUI({

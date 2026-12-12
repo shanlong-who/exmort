@@ -162,7 +162,7 @@ plot_total_module_server <- function(id, rv) {
             paste0(
               em_tr("Model: "), em_tr(model_name),
               em_tr("<br>Excess Deaths: "), format(round(model_data$TOTAL_EXCESS, 2), big.mark = ","),
-              "<br>", if (is_cause_series(data)) em_tr("95% prediction interval: ") else em_tr("95% CI: "),
+              "<br>", em_tr("95% prediction interval: "),
               format(round(model_data$EXCESS_LOWER, 2), big.mark = ","), " – ", format(round(model_data$EXCESS_UPPER, 2), big.mark = ",")
             )
           } else {
@@ -232,7 +232,7 @@ plot_total_module_server <- function(id, rv) {
       data <- data %>% mutate(P_SCORE = (TOTAL_EXCESS / TOTAL_EXPECTED) * 100)
 
       has_ci <- FALSE
-      if (is_cause_series(data) && all(c("P_LOWER", "P_UPPER") %in% names(data))) {
+      if (all(c("P_LOWER", "P_UPPER") %in% names(data))) {
         has_ci <- TRUE
       } else if ("EXCESS_LOWER" %in% names(data) && "EXCESS_UPPER" %in% names(data) && "TOTAL_EXPECTED" %in% names(data)) {
         data <- data %>% mutate(
@@ -359,7 +359,7 @@ plot_total_module_server <- function(id, rv) {
             labs(
               title = em_tr("Overall Excess Deaths"),
               subtitle = paste(plot_subtitle, if (is_cause_series(data)) paste(data$COUNTRY[1], data$CAUSE[1], sep = " | ") else ""),
-              caption = if (is_cause_series(data)) "Error bars show 95% count prediction intervals." else NULL,
+              caption = "Error bars show 95% count prediction intervals.",
               x = em_tr("Model"),
               y = em_tr("Excess Deaths")
             ) +
@@ -383,7 +383,7 @@ plot_total_module_server <- function(id, rv) {
           data <- data %>% filter(abs(TOTAL_EXPECTED) > 1e-6) %>% mutate(P_SCORE = (TOTAL_EXCESS / TOTAL_EXPECTED) * 100)
           if (nrow(data) > 0) {
             has_ci <- "EXCESS_LOWER" %in% names(data) && "EXCESS_UPPER" %in% names(data)
-            if (has_ci && !(is_cause_series(data) && all(c("P_LOWER", "P_UPPER") %in% names(data)))) {
+            if (has_ci && !(all(c("P_LOWER", "P_UPPER") %in% names(data)))) {
               data <- data %>% mutate(P_LOWER = (EXCESS_LOWER / TOTAL_EXPECTED) * 100, P_UPPER = (EXCESS_UPPER / TOTAL_EXPECTED) * 100)
             }
             plot_subtitle <- paste(em_tr("Sex:"), em_stratum(input$selected_sex), em_tr("| Age Group:"), em_stratum(input$selected_age_group))

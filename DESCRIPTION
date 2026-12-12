@@ -1,6 +1,6 @@
 Package: exmort
 Title: All-Cause and Excess Mortality Calculator
-Version: 0.2.0
+Version: 0.3.0
 Authors@R: c(
     person("Shanlong", "Ding", email = "dings@who.int",
            role = c("aut", "cre")),
@@ -17,10 +17,10 @@ Description: An interactive 'shiny' application that estimates all-cause
     quasi-Poisson regression, zero-inflated Poisson regression, ARIMA
     (autoregressive integrated moving average) and SARIMA (seasonal ARIMA)
     models, GAM (generalized additive model) splines, and the model of
-    Karlinsky and Kobak (2021) <doi:10.7554/eLife.69336>) using periods outside
-    the supplied events, estimates expected deaths across the observed
+    Karlinsky and Kobak (2021) <doi:10.7554/eLife.69336>) using eligible periods before
+    the first event, estimates expected deaths across the observed
     series, and reports excess deaths, P-scores (excess deaths as a
-    percentage of expected deaths) and confidence limits with tables, plots
+    percentage of expected deaths) and uncertainty intervals with tables, plots
     and downloadable reports. Launch the application with run_app().
 License: GPL-3
 Encoding: UTF-8

@@ -216,7 +216,7 @@ server <- function(input, output, session) {
     cause_lbl <- if (!is.null(rv$selected_cause)) rv$selected_cause else df$CAUSE[1]
     freq_lbl <- if ("WM_IDENTIFIER" %in% names(df) && length(df$WM_IDENTIFIER) > 0) em_tr(df$WM_IDENTIFIER[1]) else ""
     yr_span <- sprintf("%d–%d", min(df$YEAR, na.rm = TRUE), max(df$YEAR, na.rm = TRUE))
-    n_base <- sum(df$event_index == "0", na.rm = TRUE)
+    n_base <- length(unique(period_date(df[df$event_index %in% "0", , drop = FALSE])))
 
     model_chip <- if (has_models) {
       n_mod <- length(unique(rv$overall_summary$Model))
@@ -248,7 +248,7 @@ server <- function(input, output, session) {
         class = "em-context-pills",
         span(class = "em-chip em-chip-primary", icon("globe"), strong(em_tr(country_lbl))),
         span(class = "em-chip", icon("heartbeat"), strong(em_tr(cause_lbl))),
-        span(class = "em-chip", icon("calendar"), paste0(yr_span, " · ", freq_lbl, " (", n_base, " ", em_tr("baseline rows"), ")")),
+        span(class = "em-chip", icon("calendar"), paste0(yr_span, " · ", freq_lbl, " (", n_base, " ", em_tr("baseline periods"), ")")),
         model_chip
       ),
       div(class = "em-context-actions", next_btn)

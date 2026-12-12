@@ -207,7 +207,7 @@ plot_event_module_server <- function(id, rv) {
 
       has_ci <- "EXCESS_LOWER" %in% names(data) && "EXCESS_UPPER" %in% names(data)
       ci_caption <- if (has_ci) {
-        if (is_cause_series(data)) em_tr("Note: Error bars show 95% count prediction intervals.") else em_tr("Note: Error bars represent 95% confidence intervals.")
+        em_tr("Note: Error bars show 95% count prediction intervals.")
       } else NULL
 
       x_label <- ""
@@ -275,7 +275,7 @@ plot_event_module_server <- function(id, rv) {
 
       has_ci <- FALSE
       ci_caption <- NULL
-      if (is_cause_series(data) && all(c("P_LOWER", "P_UPPER") %in% names(data))) {
+      if (all(c("P_LOWER", "P_UPPER") %in% names(data))) {
         has_ci <- TRUE
         ci_caption <- em_tr("Note: Error bars show 95% P-score intervals based on expected-mean uncertainty.")
       } else if ("EXCESS_LOWER" %in% names(data) && "EXCESS_UPPER" %in% names(data)) {

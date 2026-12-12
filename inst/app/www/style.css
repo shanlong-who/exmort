@@ -1192,3 +1192,37 @@ table.dataTable tbody tr:hover {
   font-size: 13.5px;
   opacity: 0.98;
 }
+
+/* Analysis settings and forecast evaluation */
+.em-stats, .em-date-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:16px 0; }
+.em-stats > div { padding:15px; background:#f1f7fc; border-radius:10px; border:1px solid #dce9f4; }
+.em-stats strong, .em-stats span { display:block; color:#003b71; overflow-wrap:anywhere; }
+.em-stats strong { font-size:clamp(18px,1.6vw,27px); line-height:1.3; font-variant-numeric:tabular-nums; }
+.em-stats span { font-size:13px; }
+.em-stats .em-label span:lang(zh-CN) { font-size:13px; }
+.em-design h3,.em-review h3 { margin:0 0 12px; }
+.em-date-grid { grid-template-columns:1fr 1fr; margin-bottom:0; }
+.em-date-grid input.form-control { padding:6px 4px; text-align:center; }
+.em-date-grid .input-group-addon { padding:5px; }
+.em-design-summary { padding:16px 18px; background:#f0f8fc; border-left:4px solid #0077a8; border-radius:6px; color:#10335d; }
+.em-design-summary > div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:8px 0; border-top:1px solid #d3e6f2; margin-top:5px; font-variant-numeric:tabular-nums; }
+.em-tl-seg.em-tl-excluded { background:#ddd6fe; }
+.em-review-actions { display:flex; flex-wrap:wrap; gap:9px; margin:12px 0; }
+.em-review .em-banner-info { margin:14px 0; }
+.em-review .dataTables_wrapper { margin:16px 0; }
+.em-review table td { white-space:nowrap; }
+.em-advanced { margin:8px 0 16px; border:1px solid #d7e3ee; border-radius:10px; padding:13px; }
+.em-advanced summary { font-weight:600; cursor:pointer; color:#003b71; }
+.em-advanced[open] summary { margin-bottom:12px; }
+.em-chip.em-chip-pending { background:#fff5da; color:#794700; white-space:normal; }
+.em-chip.em-chip-excess { white-space:normal; }
+@media(max-width:1050px) {
+  .em-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .em-date-grid { grid-template-columns:1fr; }
+}
+@media(max-width:767px) {
+  .row:has(> .em-plot-main) { display:flex; flex-direction:column; }
+  .em-plot-main { order:-1; }
+  .em-stats > div { padding:10px; }
+  .em-review-actions .btn { white-space:normal; }
+}
