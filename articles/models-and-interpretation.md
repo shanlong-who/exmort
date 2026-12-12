@@ -138,10 +138,9 @@ components.
 
 ## Review the baseline first
 
-In the current implementation, each model uses non-event observations
-(`event_index == "0"`) as the baseline. The input workbook and event
-calendar determine which rows enter that baseline, including unlabelled
-periods after an event. See [Preparing mortality data and event
+Only eligible pre-event observations train the models. Review the active
+dates including optional exclusions. See [Preparing mortality data and
+event
 calendars](https://shanlong-who.github.io/exmort/articles/data-preparation.md).
 
 Before comparing models, check whether baseline coverage, definitions
@@ -175,6 +174,23 @@ Check run messages and inspect each expected trajectory. Add models to
 answer a specific sensitivity question, rather than assuming that more
 models automatically make the estimate stronger.
 
+## Evaluate historical performance
+
+Use the comparison panel to predict one, two or three years after at
+least three complete training years. Each origin moves forward one year.
+Up to three tests are evaluated. Positive bias means overprediction.
+MASE scales absolute error by the typical seasonal difference in the
+training data. Lag1 describes correlation between consecutive forecast
+errors.
+
+Recommendations require at least two complete tests and two candidate
+models with empirical coverage of at least 80 percent for nominal 95
+percent intervals. The app highlights candidates within 5 percent of the
+smallest eligible mean absolute cumulative error. These are screening
+heuristics, not statistical guarantees. Inspect interval widths and
+bias. Overlapping test windows are dependent. Compare alternative
+baseline starts using the same event dates.
+
 ## Compare count models using AIC
 
 The **Model** tab displays available AIC values and offers an Excel
@@ -207,11 +223,16 @@ and subtract the lower expected limit for the upper excess bound. This
 treats the observed count as fixed and does not capture uncertainty
 about registration completeness.
 
-For cumulative estimates, dependence between periods matters. Check the
-app’s aggregation method before interpreting a cumulative interval;
-adding period limits is not generally a joint interval calculation. The
-limits also do not include every source of uncertainty about the
-baseline, reporting delays or the choice of model.
+The calculator sums 1,000 simulated paths before taking quantiles.
+Regression models share coefficient draws across periods. Dispersion
+estimates are treated as fixed. The quasi-Poisson model uses a
+moment-matched approximation. Historical averages use shared seasonal
+means with independent innovations. ARIMA simulates forward from the
+fitted series, retaining gaps in the forecast horizon. A discontinuous
+training series cannot fit ARIMA. P-score limits use uncertainty in
+expected means and are unavailable for ARIMA or an undefined
+denominator. The intervals exclude uncertainty from reporting delays and
+model selection.
 
 ## Compare sensitivity and explain the finding
 
@@ -238,7 +259,7 @@ whether the data are provisional and record their extraction date.
 ``` r
 
 packageVersion("exmort")
-#> [1] '0.2.0'
+#> [1] '0.3.0'
 ```
 
 The **Methods** tab includes the methodology PDF shipped with the app.

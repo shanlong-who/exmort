@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">exmort</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,6 +37,13 @@
       <small>Source: <a href="https://github.com/shanlong-who/exmort/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.3.0" id="exmort-030">exmort 0.3.0<a class="anchor" aria-label="anchor" href="#exmort-030"></a></h2>
+<ul><li>Set an independent pre-event training window, optionally omit an interval, and inspect the dates before fitting. The COVID-19 preset uses available 2015-2019 history and 2020-2022 event data. The workbook example remains a demonstration until the user selects a study design.</li>
+<li>Validate selected models on up to three rolling windows of one to three years. Review absolute cumulative error, MAE, bias, coverage, width, MASE and lag-one forecast error correlation. Compare later baseline starts with the event held fixed. AIC remains a diagnostic for comparable count fits.</li>
+<li>Explore a single model, compare lines or view separate panels. Export model status and the latest comparison with the AIC workbook.</li>
+<li>Preserve week 53, validate seasons and event counts, and flag Poisson fallback. Death totals use identical periods. Cumulative prediction limits use simulated trajectories. P-score limits use expected-mean uncertainty where available. Predictions from the monthly NB engine now use fitted means and predictive quantiles, so earlier results may change.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.0" id="exmort-020">exmort 0.2.0<a class="anchor" aria-label="anchor" href="#exmort-020"></a></h2>
 <ul><li><p>Explore ten default national monthly mortality datasets and two supplementary series for Indonesia and Niue. The source catalogue covers 28 Western Pacific countries, including historical records for the Cook Islands, Fiji, Samoa and Tonga. Use <code><a href="../reference/wpr_mortality_catalog.html">wpr_mortality_catalog()</a></code> and <code><a href="../reference/wpr_mortality_catalog.html">wpr_mortality_data()</a></code> offline. The Japan series includes official totals and deaths of unknown age.</p></li>

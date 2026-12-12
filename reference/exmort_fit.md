@@ -1,9 +1,8 @@
 # Monthly mortality models
 
 Fit one monthly series and assess predictions on separate data. Negative
-binomial limits average conditional quantiles over coefficient
-uncertainty. Validate empirical coverage before using them in
-surveillance.
+binomial limits use joint coefficient draws and simulated counts.
+Validate empirical coverage before using them in surveillance.
 
 ## Usage
 
