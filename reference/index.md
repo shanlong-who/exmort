@@ -12,6 +12,14 @@ Open the calculator and learn about the package.
   [`exmort-package`](https://shanlong-who.github.io/exmort/reference/exmort-package.md)
   : exmort: All-Cause and Excess Mortality Calculator
 
+## Monthly mortality models
+
+- [`exmort_fit()`](https://shanlong-who.github.io/exmort/reference/exmort_fit.md)
+  [`exmort_predict()`](https://shanlong-who.github.io/exmort/reference/exmort_fit.md)
+  [`exmort_summary()`](https://shanlong-who.github.io/exmort/reference/exmort_fit.md)
+  [`exmort_diagnostics()`](https://shanlong-who.github.io/exmort/reference/exmort_fit.md)
+  : Monthly mortality models
+
 ## Western Pacific public data
 
 - [`wpr_mortality_catalog()`](https://shanlong-who.github.io/exmort/reference/wpr_mortality_catalog.md)
