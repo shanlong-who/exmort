@@ -1,7 +1,8 @@
 # Build the public national monthly series from one checked-out calculator revision.
 library(openxlsx)
 library(jsonlite)
-source("inst/app/modules/exmort_core.R")
+source(Sys.getenv("MONITOR_ENGINE", "inst/app/modules/exmort_core.R"))
+stopifnot(identical(exmort_engine, "monthly-1"))
 
 args <- commandArgs(trailingOnly = TRUE)
 stopifnot(length(args) == 2L, grepl("^[a-f0-9]{40}$", args[1]))

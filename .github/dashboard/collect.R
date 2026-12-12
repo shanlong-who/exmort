@@ -20,11 +20,12 @@ check_source <- function(iso) {
     changes <- sum(d$NO_DEATHS[match(overlap, as.character(dates))] != old[match(overlap, as.character(months))])
     extra <- sum(dates > max(months))
     status <- if (max(dates) < max(months)) "Earlier coverage" else if (extra || changes) "Review release" else "Matched"
-    data.frame(iso, checked, last = format(max(dates), "%Y-%m"), changes, extra, status)
+    data.frame(iso, checked, exact = identical(dates, months) && changes == 0L,
+               last = format(max(dates), "%Y-%m"), changes, extra, status)
   }, error = function(e) {
     message("::warning::", iso, " retrieval or validation failed. Retaining the published series.")
     message(conditionMessage(e))
-    data.frame(iso, checked, last = NA_character_, changes = NA_integer_, extra = NA_integer_, status = "Check failed")
+    data.frame(iso, checked, exact = FALSE, last = NA_character_, changes = NA_integer_, extra = NA_integer_, status = "Check failed")
   })
 }
 checks <- bind_rows(lapply(ids, check_source))

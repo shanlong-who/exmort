@@ -48,6 +48,10 @@ jobs:
       - name: Validate published national totals
         run: |
           revision=$(git log -1 --format=%H -- inst/app/XLSX/public)
+          # Pin only the model implementation. The workbooks always come from main.
+          # Advance this revision together with the dashboard's validated engine.
+          git show 59f9967d0eed95cc76158d6e9625f59e246dddf1:inst/app/modules/exmort_core.R > "$RUNNER_TEMP/monitor-engine.R"
+          export MONITOR_ENGINE="$RUNNER_TEMP/monitor-engine.R"
           Rscript .github/dashboard/publish.R "$revision" "$RUNNER_TEMP/snapshot.json"
       - name: Collect and check five statistical agency series
         id: agencies
