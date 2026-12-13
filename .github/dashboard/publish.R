@@ -69,13 +69,14 @@ fit_country <- function(iso) {
               all(fit$LOWER_LIMIT <= fit$EXP_DEATHS & fit$EXP_DEATHS <= fit$UPPER_LIMIT))
     fit
   }
-  list(monitor = monitor_fits(d), nb = predict_model("nb"), historical = predict_model("historical"))
+  list(reference=reference_paths(d),monitor = monitor_fits(d), nb = predict_model("nb"), historical = predict_model("historical"))
 }
 modelled <- catalog$ISO3[catalog$Collection == "Default"]
 fits <- setNames(lapply(modelled, fit_country), modelled)
+reference <- lapply(fits,function(x) x$reference)
 surveillance <- lapply(fits, function(x) x$monitor)
 fits <- lapply(fits, function(x) x[c("nb","historical")])
-publication <- list(screen_version = "rolling-1", surveillance = surveillance, schema = 1L, revision = args[1], catalog = catalog[fields], series = series,
+publication <- list(reference=reference, screen_version = "rolling-1", surveillance = surveillance, schema = 1L, revision = args[1], catalog = catalog[fields], series = series,
                     engine = exmort_engine, predictions = fits, baseline = c(2017L, 2019L),
                     published = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
 write_json(publication,

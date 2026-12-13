@@ -147,7 +147,9 @@ parse_px_monthly <- function(payload, metadata, iso3, url, year = NULL) {
 
 fetch_mongolia <- function(download_dir) {
   url <- "https://data.1212.mn/api/v1/en/NSO/Education,%20health/Births,%20deaths/DT_NSO_2100_027V2.px"
-  metadata <- tryCatch(official_json(url),httr2_http_400=function(e) official_json(gsub(",", "%2C",url,fixed=TRUE)))
+  message("Reading MNG table metadata")
+  encoded <- gsub(",", "%2C",url,fixed=TRUE)
+  metadata <- tryCatch(official_json(url),httr2_http_400=function(e) official_json(encoded))
   stopifnot(length(metadata$variables) == 2L, grepl("death|mortality", metadata$title, ignore.case = TRUE))
   region <- Filter(function(v) v$text == "Region", metadata$variables)[[1]]
   month <- Filter(function(v) v$text == "Month", metadata$variables)[[1]]
@@ -155,7 +157,17 @@ fetch_mongolia <- function(download_dir) {
   if (length(total) != 1L) stop("Mongolia national total was not found.")
   months <- unlist(month$values)
   query <- function(ids) px_query(url,metadata,list(Region=total,Month=ids))
+  message("Reading MNG monthly national total")
   payload <- tryCatch(query(months),httr2_http_400=function(e) {
+    # PxWeb also accepts all time codes and an explicit national region.
+    message("Trying the complete time dimension")
+    terms <- lapply(metadata$variables,function(v) {
+      if(v$text=="Month") list(code=v$code,selection=list(filter="all",values=list("*"))) else
+        list(code=v$code,selection=list(filter="item",values=as.list(total)))
+    })
+    full <- tryCatch(official_json(encoded,list(query=terms,response=list(format="json"))),
+                     httr2_http_400=function(e) NULL)
+    if(!is.null(full)) return(full)
     # Some PxWeb servers reject long selection lists. Keep the original codes.
     groups <- split(months,ceiling(seq_along(months)/36))
     parts <- lapply(groups,query)
@@ -163,7 +175,10 @@ fetch_mongolia <- function(download_dir) {
     response$data <- do.call(c,lapply(parts,function(x) x$data))
     response
   })
-  stopifnot(length(payload$data)==length(months))
+  index <- which(vapply(metadata$variables,function(v) v$text=="Month",logical(1)))
+  keys <- vapply(payload$data,function(x) x$key[[index]],"")
+  stopifnot(length(keys)==length(months),setequal(keys,months),
+            all(vapply(payload$data,function(x) x$key[[3L-index]]==total,logical(1))))
   jsonlite::write_json(list(metadata = metadata, data = payload), file.path(download_dir, "mongolia.json"), auto_unbox = TRUE)
   list(data = parse_px_monthly(payload, metadata, "MNG", url), urls = url,
        release = NA_character_, notes = "Monthly Ministry of Health reports via NSO. Monthly values; no cumulative differencing.")

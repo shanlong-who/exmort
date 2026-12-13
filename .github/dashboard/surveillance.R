@@ -88,3 +88,20 @@ monitor_tables <- function(item, published=NULL) {
   }
   item
 }
+
+
+reference_labels <- c(nb="Pre-pandemic / NB (up to 5 years)",historical="Pre-pandemic / mean (up to 5 years)")
+reference_paths <- function(d) {
+  base <- d[d$YEAR>=2015 & d$YEAR<=2019,]
+  post <- d[d$YEAR>=2020,]
+  if(!nrow(post) || nrow(base)<36L || any(diff(month_number(base))!=1) ||
+    max(month_number(base))!=2019*12+11 || min(base$PERIOD)!=1L) return(NULL)
+  base <- tail(base,12L*(nrow(base)%/%12L))
+  paths <- lapply(names(reference_labels),function(id){
+    fit <- exmort_predict(exmort_fit(base,id),post)
+    data.frame(YEAR=post$YEAR,PERIOD=post$PERIOD,fit,NO_DEATHS=post$NO_DEATHS,
+      EXCESS_DEATHS=post$NO_DEATHS-fit$EXP_DEATHS,P_SCORE=100*(post$NO_DEATHS/fit$EXP_DEATHS-1),
+      Model=unname(reference_labels[id]),BASELINE_START=min(base$YEAR),BASELINE_END=2019)
+  })
+  do.call(rbind,paths)
+}
