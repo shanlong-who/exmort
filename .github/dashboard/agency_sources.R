@@ -149,7 +149,32 @@ fetch_mongolia <- function(download_dir) {
   url <- "https://data.1212.mn/api/v1/en/NSO/Education,%20health/Births,%20deaths/DT_NSO_2100_027V2.px"
   message("Reading MNG table metadata")
   encoded <- gsub(",", "%2C",url,fixed=TRUE)
-  metadata <- tryCatch(official_json(url),httr2_http_400=function(e) official_json(encoded))
+  metadata <- tryCatch(official_json(url),httr2_http_400=function(e) NULL)
+  if(is.null(metadata)) {
+    metadata <- tryCatch(official_json(encoded),httr2_http_400=function(e) NULL)
+    if(!is.null(metadata)) url <- encoded
+  }
+  if(is.null(metadata)) {
+    # The NSO publishes the same PxWeb table in Mongolian. Require the
+    # death title, region, time and national category before translating.
+    message("Reading the same NSO table in Mongolian")
+    url <- sub("/en/NSO/", "/mn/NSO/",url,fixed=TRUE)
+    encoded <- gsub(",", "%2C",url,fixed=TRUE)
+    metadata <- official_json(url)
+    stopifnot(grepl("нас бар",metadata$title,ignore.case=TRUE))
+    metadata$title <- "Monthly deaths"
+    metadata$variables <- lapply(metadata$variables,function(v){
+      if(tolower(trimws(v$text))=="сар") v$text <- "Month"
+      if(tolower(trimws(v$text)) %in% c("бүс","бүс нутаг","аймаг, нийслэл")) {
+        v$text <- "Region"
+        labels <- tolower(trimws(unlist(v$valueTexts)))
+        nat <- which(labels %in% c("улсын дүн","улсын хэмжээнд","бүгд"))
+        stopifnot(length(nat)==1L)
+        v$valueTexts[[nat]] <- "Total"
+      }
+      v
+    })
+  }
   stopifnot(length(metadata$variables) == 2L, grepl("death|mortality", metadata$title, ignore.case = TRUE))
   region <- Filter(function(v) v$text == "Region", metadata$variables)[[1]]
   month <- Filter(function(v) v$text == "Month", metadata$variables)[[1]]

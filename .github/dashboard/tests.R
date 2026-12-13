@@ -101,3 +101,16 @@ d$NO_DEATHS[n] <- 2*d$NO_DEATHS[n]
 q <- rolling_path(d)
 stopifnot(isTRUE(all.equal(head(p,-1),head(q,-1))),all(p$N_TRAIN==36L),all(p$TRAIN_LAST<month_number(p)))
 message("Revision limits and out-of-sample prediction checks passed.")
+
+# Simulate the English table being unavailable. The alternate table must have the same series keys.
+meta <- list(title="НАС БАРАЛТ",variables=list(
+  list(text="Бүс",code="r",valueTexts=list("Улсын дүн"),values=list("0")),
+  list(text="Сар",code="m",valueTexts=list("2025-01","2025-02"),values=list("1","2"))))
+official_json <- function(url,body=NULL) {
+  if(grepl("/en/",url)) stop(structure(list(message="test"),class=c("httr2_http_400","error","condition")))
+  if(is.null(body)) return(meta)
+  list(data=list(list(key=list("0","1"),values=list("30")),list(key=list("0","2"),values=list("28"))))
+}
+stopifnot(sum(fetch_mongolia(tempdir())$data$NO_DEATHS)==58)
+meta$variables[[1]]$valueTexts <- list("Not national")
+stopifnot(fails(fetch_mongolia(tempdir())))
