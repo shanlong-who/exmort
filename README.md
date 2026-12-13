@@ -1,117 +1,98 @@
 # exmort <a href="https://shanlong-who.github.io/exmort/"><img src="man/figures/logo.png" align="right" height="140" alt="exmort hex logo showing observed deaths above an expected baseline" /></a>
 
 <!-- badges: start -->
-[![CRAN status](https://www.r-pkg.org/badges/version/exmort)](https://cran.r-project.org/package=exmort)
+[![CRAN status](https://img.shields.io/cran/v/exmort?color=087F83&label=CRAN)](https://cran.r-project.org/package=exmort)
 [![Lifecycle: mature](https://img.shields.io/badge/lifecycle-mature-brightgreen.svg)](https://lifecycle.r-lib.org/articles/stages.html#stable)
-[![CRAN downloads](https://cranlogs.r-pkg.org/badges/grand-total/exmort)](https://cran.r-project.org/package=exmort)
+[![Total CRAN downloads](https://cranlogs.r-pkg.org/badges/grand-total/exmort)](https://cran.r-project.org/package=exmort)
+[![R-CMD-check](https://github.com/shanlong-who/exmort/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/shanlong-who/exmort/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
-**All-Cause and Excess Mortality Calculator** — an R Shiny application for
-estimating all-cause mortality and excess mortality from country-level weekly
-or monthly death counts, developed at the WHO Regional Office for the Western
-Pacific (WPRO).
+Compare recorded deaths with a statistical baseline, inspect uncertainty and export a report using weekly or monthly mortality data.
 
-You supply observed deaths and an event calendar (e.g. COVID-19 waves,
-typhoons). The app fits one or more statistical baseline models using periods
-before the first event, estimates expected deaths across the observed
-series, and reports excess deaths, P-scores and confidence limits with tables,
-plots and downloadable reports.
+**[Open the browser calculator](https://shanlong-who.github.io/excess-mortality/)** · [Getting started](https://shanlong-who.github.io/exmort/articles/exmort.html) · [Prepare data](https://shanlong-who.github.io/exmort/articles/data-preparation.html) · [Models and interpretation](https://shanlong-who.github.io/exmort/articles/models-and-interpretation.html)
 
-In **Model → Age analysis**, keep **Fit age groups separately** for individual
-results. Choose **Combine age groups** to fit one series for the selected
-bands. A shortcut such as **70+** appears when one exact partition exists.
-Choose **Use reported all ages** to fit the supplied total. See the
-[data preparation guide](vignettes/data-preparation.Rmd) for checks and an R example.
+![Philippines, all ages and both sexes. Monthly registered deaths in black and the negative binomial baseline in blue, with the 2020–2022 event period highlighted.](man/figures/readme-mort-plots.png)
 
-Baseline models included:
+## Reproduce the Philippine example
 
-- Historical average
-- Negative binomial regression
-- Quasi-Poisson regression
-- Zero-inflated Poisson
-- ARIMA / SARIMA
-- Generalized additive model (GAM spline)
-- Karlinsky–Kobak model
+The screenshots use **exmort 0.3.0 in local R**. You can also explore the built-in data in the separately deployed browser calculator. Its export options may differ.
 
-Documentation: <https://shanlong-who.github.io/exmort/>
+1. **Data** — Choose **Built-in example data → Philippines (2015-01 to 2025-12)**. Keep **National level** and **events**, then click **Merge Built-in Data**. Select **Total** for cause of death.
+2. **Analysis settings** — Choose **Use COVID-19 preset**. Check for **60 baseline months** from January 2015 through December 2019 and an event from January 2020 through December 2022. The workbook’s last-year event is a demonstration holdout. Set the dates explicitly for your own question.
+3. **Model** — Keep **Total** for sex and age. Select **Historical Average** and **Negative Binomial Regression**. Review data readiness, then run both models. The first gives a simple historical reference. The second allows the variance of counts to exceed their mean.
+4. **Tables and Plots** — Compare the same months and groups under both baselines. Inspect the uncertainty bands. Use **Model comparison and validation** to check predictions for earlier periods before choosing a baseline.
+5. **Report** — Select both models, generate the report, choose **HTML** and download it. Check the dates at the top before sharing.
 
-Version 0.1.2 also supports selecting one country and one
-cause of death from a monthly workbook. It includes official Australian
-(2015-August 2026) and Philippine (2019-2024) examples, a cause-specific template,
-and separate historical-average and negative-binomial baselines. The eight
-all-cause models and the AIC diagnostics are available in the Model tab. See the
-[cause-specific guide](https://github.com/shanlong-who/exmort/blob/main/inst/app/CAUSE_SPECIFIC.md) for use and data limitations.
-The Philippine example compares 2024 with pandemic-inclusive 2019-2023 history;
-it is not a pre-pandemic counterfactual. The guide reports the held-out
-prediction coverage for each country and model.
+<details>
+<summary>Check the model settings and report preview</summary>
 
-## Guides
+![Model settings show one Philippine series with 60 eligible baseline months and no missing counts in selected rows.](man/figures/readme-mort-model.png)
 
-The built-in menu lists 10 national monthly datasets with pre-pandemic
-and pandemic observations. The supplementary collection includes Indonesia
-and Niue. The source directory covers all 28 Western Pacific countries.
-Use `wpr_mortality_catalog()` for availability, date basis and caveats, and
-`wpr_mortality_data("JPN")` to read the same national data in R. Consult the
-Sources sheet before fitting a model. Indonesia covers deaths registered
-during the year of occurrence. Niue starts in 2022. Historical coverage and
-sources for the Cook Islands, Fiji, Samoa and Tonga remain in the directory.
+![The report separates the historical average and negative binomial results, with prediction intervals for excess deaths and confidence intervals for P-scores.](man/figures/readme-mort-report.png)
 
-| Guide | What you will learn |
-|---|---|
-| [Getting started](https://shanlong-who.github.io/exmort/articles/exmort.html) | Install the package, run a built-in example and export a report |
-| [Preparing data](https://shanlong-who.github.io/exmort/articles/data-preparation.html) | Fill the weekly or monthly workbook and define the event calendar |
-| [Models and interpretation](https://shanlong-who.github.io/exmort/articles/models-and-interpretation.html) | Compare baselines, read uncertainty and explain excess deaths and P-scores |
+</details>
 
-Open the [browser calculator](https://shanlong-who.github.io/excess-mortality/)
-to try a built-in example, or launch the package locally from R as shown below.
+### Read the result
 
-## Installation
+The Philippine series counts **registered deaths by month of occurrence**. This example uses death counts without adjustment for under-registration. Expected deaths are a model estimate of what might have occurred without the specified event.
 
-Install from [CRAN](https://cran.r-project.org/package=exmort):
+| Quantity | Interpretation |
+| --- | --- |
+| Recorded deaths | Counts in the selected source and period |
+| Expected deaths | Baseline prediction for the same period and group |
+| Excess deaths | Recorded minus expected deaths |
+| P-score | Excess deaths divided by expected deaths, expressed as a percentage when the denominator is positive |
 
-``` r
-install.packages("exmort")
-```
+Report the baseline, event dates and uncertainty with each estimate. The difference alone cannot attribute deaths to a specific cause.
 
-Install the latest tagged GitHub release:
+## Choose a version
 
-``` r
+| Distribution | Features used here |
+| --- | --- |
+| [CRAN 0.1.2](https://cran.r-project.org/package=exmort) | Start the app, fit all-cause models or select a single cause. |
+| 0.2.0 | Adds national data helpers and age aggregation. |
+| [GitHub 0.3.0](https://github.com/shanlong-who/exmort/releases/tag/v0.3.0) | Adds independent pre-event windows and rolling validation. Use this version for the walkthrough. |
+
+For the walkthrough, install the tagged version.
+
+```r
 # install.packages("remotes")
-remotes::install_github("shanlong-who/exmort@*release")
+remotes::install_github("shanlong-who/exmort@v0.3.0", upgrade = "never")
 ```
 
-## Usage
+For the CRAN version, use `install.packages("exmort")` instead. Start a fresh R session after installation.
 
-``` r
+```r
 library(exmort)
 run_app()
 ```
 
-In version 0.1.2, select **English** or **简体中文** from **Language / 语言** in the navigation bar. You can switch during an analysis and keep your data, choices and fitted results. Generated reports use English.
+The local R app processes workbooks on your computer. Use the language menu for English or Simplified Chinese. Reports are in English. The local app exports HTML and Word directly. Direct PDF generation requires Pandoc and XeLaTeX. You can also print the HTML report to PDF. Use RStudio’s Stop button to end the session.
 
-The app opens in your default web browser and runs entirely on your machine —
-no data leaves your computer. Built-in example datasets for several countries
-are included; you can also upload your own workbook using the templates on the
-**Data** tab.
+## Choose the series and model
 
-Start with **Data → Upload Data → Built-in example data**, select a country
-and its mortality and event sheets, then click **Merge Built-in Data**.
-Review **View Data**, open **Model**, choose a group and click **Run Model**.
-Inspect **Tables** and **Plots** before generating an HTML report.
+**All causes.** The eight choices are historical average, negative binomial, quasi-Poisson, zero-inflated Poisson, ARIMA, seasonal ARIMA (SARIMA), a generalized additive model and the Karlinsky–Kobak model. In **Model → Age analysis**, fit separate age groups, combine non-overlapping bands or use the reported all-age total. Check that the selected bands cover the intended ages exactly once.
 
-In version 0.3.0, select **Data → Analysis settings**. The baseline must
-precede the first event. Check the active windows and the data readiness
-message before fitting. Use **Model comparison and validation** to evaluate
-predictions on past years and compare shorter baselines. The workbook's
-last-year example does not define a COVID-19 analysis.
+**One cause.** The monthly workflow fits historical-average and negative-binomial baselines for one country and cause at a time. The Australian and Philippine workbooks have different histories. The Philippine cause-specific example compares 2024 with **2019–2023**, which includes pandemic years. It answers a different question from the all-cause example above. See the [cause-specific guide](https://github.com/shanlong-who/exmort/blob/main/inst/app/CAUSE_SPECIFIC.md) for validation and limitations.
 
-Use RStudio's Stop button or Escape in the console to stop the app.
+## Data coverage
 
-## Optional features
+- **10 built-in monthly examples** include pre-pandemic and pandemic observations. Check the Sources sheet for date basis and revisions.
+- **Two supplementary series** cover Indonesia and Niue. Indonesia includes deaths registered during the year of occurrence. Niue starts in 2022.
+- **28 Western Pacific countries** appear in the source directory. Some entries document historical coverage only. Check availability before planning a model.
 
-- **Word (.docx) reports** are available directly from the Report tab.
-- **PDF reports** need Pandoc and XeLaTeX, for example from
-  `tinytex::install_tinytex()`.
+In 0.2.0 or later, inspect the directory and read an example directly from R.
+
+```r
+library(exmort)
+catalog <- wpr_mortality_catalog()
+japan <- wpr_mortality_data("JPN")
+head(japan)
+```
+
+[Documentation](https://shanlong-who.github.io/exmort/) · [Version history](https://github.com/shanlong-who/exmort/blob/main/NEWS.md) · [Report an issue](https://github.com/shanlong-who/exmort/issues) · `citation("exmort")`
+
+Developed at the WHO Regional Office for the Western Pacific (WPRO).
 
 ## License
 
