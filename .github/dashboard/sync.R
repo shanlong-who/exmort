@@ -102,7 +102,7 @@ assess_series <- function(row, old, item) {
 }
 
 append_release <- function(root, row, old, item, decision) {
-  stopifnot(decision$status == "Extended", nrow(decision$rows) > 0L)
+  stopifnot(decision$status %in% c("Extended","Provisional revision"))
   iso <- row$ISO3
   path <- file.path(root, row$File)
   meta <- read.xlsx(path, "Sources")
@@ -127,7 +127,11 @@ append_release <- function(root, row, old, item, decision) {
   events$start_date <- as.Date(paste0(substr(row$Last,1,4), "-01-01"))
   events$end_date <- seq(as.Date(paste0(row$Last,"-01")), by = "month", length.out = 2)[2] - 1
   book <- loadWorkbook(path)
-  writeData(book, 1, decision$rows, startRow = nrow(old) + 2L, colNames = FALSE)
+  if (!is.null(decision$revised)) {
+    old <- decision$revised
+    writeData(book,1,old$NO_DEATHS,startCol=match("NO_DEATHS",names(old)),startRow=2L,colNames=FALSE)
+  }
+  if(nrow(decision$rows)) writeData(book, 1, decision$rows, startRow = nrow(old) + 2L, colNames = FALSE)
   writeData(book,"Sources",meta,startRow=2L,colNames=FALSE)
   writeData(book,"events",events,startRow=2L,colNames=FALSE)
   file <- tempfile(fileext=".xlsx")
@@ -139,4 +143,38 @@ append_release <- function(root, row, old, item, decision) {
             all(read.xlsx(file,"events",detectDates=TRUE)$end_date==events$end_date))
   stopifnot(file.copy(file,path,overwrite=TRUE))
   list(row=row, urls=urls)
+}
+
+# Only official, explicitly provisional releases qualify for automatic revision.
+# Everything else stays on the published vintage and is itemised for review.
+reconcile_release <- function(row, old, item) {
+  a <- assess_series(row,old,item)
+  if(a$status!="Review revision" || isTRUE(item$manual)) return(a)
+  iso <- row$ISO3
+  x <- if(is.null(item$detail)) item$data else item$detail
+  key <- function(d) paste(month_id(d),d$SEX,d$AGE_GROUP)
+  if(!all(c("SEX","AGE_GROUP") %in% names(x))) x$SEX <- x$AGE_GROUP <- "Total"
+  ix <- match(key(old),key(x))
+  changes <- which(!is.na(ix) & old$NO_DEATHS != x$NO_DEATHS[ix])
+  if(!length(changes)) return(a)
+  log <- data.frame(iso=iso,month=month_id(old)[changes],sex=old$SEX[changes],
+    age=old$AGE_GROUP[changes],before=old$NO_DEATHS[changes],after=x$NO_DEATHS[ix[changes]])
+  a$diff <- log
+  recent <- tail(sort(unique(month_id(old))),12)
+  covered <- intersect(month_id(old),month_id(x))
+  revised <- old
+  revised$NO_DEATHS[changes] <- log$after
+  total <- total_rows(revised,iso)
+  original <- total_rows(old,iso)
+  if(!iso %in% c("AUS","JPN","SGP") || !grepl("provisional|preliminary",row$Notes,ignore.case=TRUE) ||
+     length(covered)<12 || a$last<row$Last || any(!log$month %in% recent) ||
+     any(abs(total$NO_DEATHS-original$NO_DEATHS) > .05*original$NO_DEATHS) ||
+     any(abs(log$after-log$before)>pmax(3,.10*log$before))) return(a)
+  b <- assess_series(row,revised,item)
+  if(!b$status %in% c("Extended","Matched")) return(a)
+  b$status <- "Provisional revision"
+  b$diff <- log
+  b$changes <- length(unique(log$month))
+  b$revised <- revised
+  b
 }

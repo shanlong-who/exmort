@@ -1,6 +1,7 @@
 # Build the public national monthly series from one checked-out calculator revision.
 library(openxlsx)
 library(jsonlite)
+source(".github/dashboard/surveillance.R")
 source(Sys.getenv("MONITOR_ENGINE", "inst/app/modules/exmort_core.R"))
 stopifnot(identical(exmort_engine, "monthly-1"))
 
@@ -68,11 +69,13 @@ fit_country <- function(iso) {
               all(fit$LOWER_LIMIT <= fit$EXP_DEATHS & fit$EXP_DEATHS <= fit$UPPER_LIMIT))
     fit
   }
-  list(nb = predict_model("nb"), historical = predict_model("historical"))
+  list(monitor = monitor_fits(d), nb = predict_model("nb"), historical = predict_model("historical"))
 }
 modelled <- catalog$ISO3[catalog$Collection == "Default"]
 fits <- setNames(lapply(modelled, fit_country), modelled)
-publication <- list(schema = 1L, revision = args[1], catalog = catalog[fields], series = series,
+surveillance <- lapply(fits, function(x) x$monitor)
+fits <- lapply(fits, function(x) x[c("nb","historical")])
+publication <- list(screen_version = "rolling-1", surveillance = surveillance, schema = 1L, revision = args[1], catalog = catalog[fields], series = series,
                     engine = exmort_engine, predictions = fits, baseline = c(2017L, 2019L),
                     published = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"))
 write_json(publication,

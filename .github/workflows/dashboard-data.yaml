@@ -89,6 +89,13 @@ jobs:
           INPUT_MONTHS: ${{ inputs.months }}
           INPUT_LINK: ${{ inputs.source_url }}
         run: Rscript .github/dashboard/collect.R "$RUNNER_TEMP/checks.json"
+      - name: Archive public revision comparisons
+        if: steps.gate.outputs.run == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-revisions
+          path: ${{ runner.temp }}/revision-*.csv
+          if-no-files-found: ignore
       - name: Rebuild all estimates and publish the two refs together
         if: steps.gate.outputs.run == 'yes'
         shell: bash

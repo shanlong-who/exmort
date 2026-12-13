@@ -147,13 +147,23 @@ parse_px_monthly <- function(payload, metadata, iso3, url, year = NULL) {
 
 fetch_mongolia <- function(download_dir) {
   url <- "https://data.1212.mn/api/v1/en/NSO/Education,%20health/Births,%20deaths/DT_NSO_2100_027V2.px"
-  metadata <- official_json(url)
+  metadata <- tryCatch(official_json(url),httr2_http_400=function(e) official_json(gsub(",", "%2C",url,fixed=TRUE)))
   stopifnot(length(metadata$variables) == 2L, grepl("death|mortality", metadata$title, ignore.case = TRUE))
   region <- Filter(function(v) v$text == "Region", metadata$variables)[[1]]
   month <- Filter(function(v) v$text == "Month", metadata$variables)[[1]]
   total <- unlist(region$values)[trimws(unlist(region$valueTexts)) == "Total"]
   if (length(total) != 1L) stop("Mongolia national total was not found.")
-  payload <- px_query(url, metadata, list(Region = total, Month = unlist(month$values)))
+  months <- unlist(month$values)
+  query <- function(ids) px_query(url,metadata,list(Region=total,Month=ids))
+  payload <- tryCatch(query(months),httr2_http_400=function(e) {
+    # Some PxWeb servers reject long selection lists. Keep the original codes.
+    groups <- split(months,ceiling(seq_along(months)/36))
+    parts <- lapply(groups,query)
+    response <- parts[[1]]
+    response$data <- do.call(c,lapply(parts,function(x) x$data))
+    response
+  })
+  stopifnot(length(payload$data)==length(months))
   jsonlite::write_json(list(metadata = metadata, data = payload), file.path(download_dir, "mongolia.json"), auto_unbox = TRUE)
   list(data = parse_px_monthly(payload, metadata, "MNG", url), urls = url,
        release = NA_character_, notes = "Monthly Ministry of Health reports via NSO. Monthly values; no cumulative differencing.")

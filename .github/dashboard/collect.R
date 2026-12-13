@@ -22,7 +22,7 @@ for (iso in ids) {
   result <- tryCatch({
     item <- if (manual == iso) manual_series(iso, Sys.getenv("INPUT_MONTHS"), Sys.getenv("INPUT_LINK")) else
       retrieve_series(iso, row)
-    decision <- assess_series(row, old, item)
+    decision <- reconcile_release(row, old, item)
     list(item=item, decision=decision)
   }, error = function(e) {
     message("::warning::",iso," check failed. Keeping the previous figures.")
@@ -34,7 +34,12 @@ for (iso in ids) {
   if (is.null(decision)) decision <- list(status="Check failed", exact=FALSE, last=NA_character_,
                                           changes=NA_integer_, extra=NA_integer_)
   if (manual == iso && decision$status != "Extended") stop("Manual entry must match the last month and extend the series.")
-  if (decision$status == "Extended") {
+  if(!is.null(decision$diff)) {
+    message(iso," changes to published cells")
+    print(head(decision$diff,20))
+    write.csv(decision$diff,file.path(Sys.getenv("RUNNER_TEMP"),paste0("revision-",iso,".csv")),row.names=FALSE)
+  }
+  if (decision$status %in% c("Extended","Provisional revision")) {
     updated <- append_release(root,row,old,result$item,decision)
     catalog[i,] <- updated$row
     sources <- bind_rows(sources, data.frame(ISO3=iso,URL=updated$urls)) %>% distinct()

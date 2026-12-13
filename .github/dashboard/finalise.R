@@ -5,6 +5,9 @@ publication <- read_json(path)
 checks <- file.path(root, "checks.json")
 stopifnot(file.exists(checks))
 publication$checks <- read_json(checks)
+logs <- list.files(root,pattern="^revision-[A-Z]{3}[.]csv$",full.names=TRUE)
+publication$revision_log <- lapply(logs,read.csv)
+stopifnot(length(publication$surveillance)==10L)
 publication$run_id <- Sys.getenv("GITHUB_RUN_ID")
 publication$trigger <- Sys.getenv("GITHUB_EVENT_NAME")
 publication$scheduled <- Sys.getenv("SCHEDULE_SLOT")
@@ -25,7 +28,14 @@ if (file.exists(previous)) {
   for (iso in names(old$series)) {
     before <- old$series[[iso]]$deaths
     after <- verified$series[[iso]]$deaths
-    if (length(after)<length(before) || !all(head(after,length(before))==before) ||
+    changed <- !identical(as.numeric(head(after,length(before))),as.numeric(before))
+    if (changed) {
+      ok <- any(vapply(publication$checks,function(x) identical(x$iso,iso) && x$status=="Provisional revision",logical(1)))
+      stopifnot(ok,iso %in% c("AUS","JPN","SGP"),file.exists(file.path(root,paste0("revision-",iso,".csv"))),
+        identical(as.numeric(head(after,length(before)-12)),as.numeric(head(before,-12))),
+        all(abs(head(after,length(before))-before)<=.05*before))
+    }
+    if (length(after)<length(before) ||
         !identical(old$series[[iso]]$basis,verified$series[[iso]]$basis) ||
         !identical(old$catalog$First[old$catalog$ISO3==iso],verified$catalog$First[verified$catalog$ISO3==iso]))
       stop("Publication held for historical review: ",iso)

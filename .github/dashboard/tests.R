@@ -80,3 +80,24 @@ for (iso in names(manual_domains)) {
 }
 stopifnot(fails(manual_series("TUV","2024-01,3,1,1;2024-02,2,1,1","https://stats.gov.tv/test")))
 message("Passed public workbook checks, append/replay, revision, gap, duplicate, date, basis and manual tests.")
+
+source(".github/dashboard/surveillance.R")
+f <- fixture("SGP")
+it <- list(data=f$d,basis=f$row$Basis,urls="https://tablebuilder.singstat.gov.sg/")
+n <- nrow(it$data)
+it$data$NO_DEATHS[n] <- it$data$NO_DEATHS[n]+1
+check <- reconcile_release(f$row,f$old,it)
+stopifnot(check$status=="Provisional revision",check$changes==1L)
+append_release(folder,f$row,f$old,it,check)
+stopifnot(identical(read.xlsx(file.path(folder,f$row$File),1)$NO_DEATHS,it$data$NO_DEATHS))
+it$data$NO_DEATHS[n-12] <- it$data$NO_DEATHS[n-12]+1
+stopifnot(reconcile_release(f$row,f$old,it)$status=="Review revision")
+it$data$NO_DEATHS[n-12] <- f$d$NO_DEATHS[n-12]
+it$data$NO_DEATHS[n] <- it$data$NO_DEATHS[n]*2
+stopifnot(reconcile_release(f$row,f$old,it)$status=="Review revision")
+d <- f$d
+p <- rolling_path(d)
+d$NO_DEATHS[n] <- 2*d$NO_DEATHS[n]
+q <- rolling_path(d)
+stopifnot(isTRUE(all.equal(head(p,-1),head(q,-1))),all(p$N_TRAIN==36L),all(p$TRAIN_LAST<month_number(p)))
+message("Revision limits and out-of-sample prediction checks passed.")
