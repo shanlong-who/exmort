@@ -3,7 +3,21 @@ name: Publish dashboard data
 on:
   schedule:
     - cron: '17 0 * * *'
+    # Recovery slots use a different minute and run only when a daily check is missing or incomplete.
+    - cron: '43 2,4,7,10,13 * * *'
   workflow_dispatch:
+    inputs:
+      country:
+        description: Optional national update. Select None for the normal refresh.
+        type: choice
+        options: [None, IDN, MYS, TUV, PHL, KOR, MNG, SGP]
+        default: None
+      months:
+        description: 'Last published month plus new months. YYYY-MM,count separated by semicolons. TUV uses YYYY-MM,total,female,male.'
+        type: string
+      source_url:
+        description: HTTPS link to the public national release with the same reporting basis
+        type: string
   push:
     branches: [main]
     paths:
@@ -22,17 +36,37 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
+    env:
+      SCHEDULE_SLOT: ${{ github.event.schedule }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: main
           fetch-depth: 0
+      - name: Check daily completion before running a recovery slot
+        id: gate
+        run: |
+          git show origin/dashboard-data:snapshot.json > "$RUNNER_TEMP/previous.json"
+          today=$(TZ=Asia/Manila date +%F)
+          ran=$(jq -r '.daily_success // ""' "$RUNNER_TEMP/previous.json")
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$ran" == "$today" ]]; then
+            echo 'Already synchronized today.' >> "$GITHUB_STEP_SUMMARY"
+            echo "run=no" >> "$GITHUB_OUTPUT"
+          else
+            if [[ "$GITHUB_EVENT_NAME" == schedule && "$SCHEDULE_SLOT" != '17 0 * * *' ]]; then
+              echo "::warning::No successful daily sync detected. Running recovery now."
+              echo "Recovery attempt for $today (Manila)." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          fi
       - uses: r-lib/actions/setup-r@v2
+        if: steps.gate.outputs.run == 'yes'
         with:
           r-version: release
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@v2
+        if: steps.gate.outputs.run == 'yes'
         with:
           packages: |
             any::openxlsx
@@ -45,35 +79,45 @@ jobs:
             any::httr2
             any::rvest
             any::xml2
-      - name: Validate published national totals
+            any::stringi
+            any::readxl
+      - name: Run release checks
+        if: steps.gate.outputs.run == 'yes'
+        run: Rscript .github/dashboard/tests.R
+      - name: Check public sources and prepare verified additions
+        if: steps.gate.outputs.run == 'yes'
+        env:
+          INPUT_ISO: ${{ inputs.country }}
+          INPUT_MONTHS: ${{ inputs.months }}
+          INPUT_LINK: ${{ inputs.source_url }}
+        run: Rscript .github/dashboard/collect.R "$RUNNER_TEMP/checks.json"
+      - name: Rebuild all estimates and publish the two refs together
+        if: steps.gate.outputs.run == 'yes'
+        shell: bash
         run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -- inst/app/XLSX/public
+          if ! git diff --cached --quiet; then
+            git commit -m "Append verified national months to the public calculator release"
+          fi
+          tip=$(git rev-parse HEAD)
           revision=$(git log -1 --format=%H -- inst/app/XLSX/public)
-          # Pin only the model implementation. The workbooks always come from main.
-          # Advance this revision together with the dashboard's validated engine.
           git show 59f9967d0eed95cc76158d6e9625f59e246dddf1:inst/app/modules/exmort_core.R > "$RUNNER_TEMP/monitor-engine.R"
           export MONITOR_ENGINE="$RUNNER_TEMP/monitor-engine.R"
           Rscript .github/dashboard/publish.R "$revision" "$RUNNER_TEMP/snapshot.json"
-      - name: Collect and check five statistical agency series
-        id: agencies
-        timeout-minutes: 16
-        continue-on-error: true
-        run: Rscript .github/dashboard/collect.R "$RUNNER_TEMP/snapshot.json" "$RUNNER_TEMP/checks.json"
-      - name: Include collection metadata in the same publication
-        run: Rscript .github/dashboard/finalise.R
-      - name: Publish one complete snapshot
-        shell: bash
-        run: |
-          if git show-ref --verify --quiet refs/remotes/origin/dashboard-data; then
-            git switch --detach origin/dashboard-data
-          else
-            git switch --orphan dashboard-data
-          fi
+          Rscript .github/dashboard/finalise.R
+          git switch --detach origin/dashboard-data
           cp "$RUNNER_TEMP/snapshot.json" snapshot.json
           git add -- snapshot.json
-          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish validated calculator totals, model estimates and collection status"
-          git push origin HEAD:refs/heads/dashboard-data
-      - name: Flag failed collection for GitHub Actions notifications
-        if: steps.agencies.outcome == 'failure'
-        run: |
-          echo "::error::At least one agency check failed. See the collection summary."
-          exit 1
+          git commit -m "Publish verified national totals, models and source checks"
+          # Both refs must fast-forward. A concurrent release forces a retry, never an overwrite.
+          git push --atomic origin "$tip:refs/heads/main" HEAD:refs/heads/dashboard-data
+          if ! jq -e '.healthy' snapshot.json >/dev/null; then
+            echo "::error::A source check failed. Other validated updates are available. Recovery will retry."
+            exit 1
+          fi
+          if jq -e '.review' snapshot.json >/dev/null; then
+            echo "::error::A source needs review. Its previous figures were retained. See the job summary."
+            exit 1
+          fi

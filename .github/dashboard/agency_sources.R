@@ -24,7 +24,7 @@ official_source_registry <- function() {
     "KOR", "South Korea", "API registration required", FALSE, "Depends on selected KOSIS table",
     "KOSIS provides an Open API requiring a key. A table-specific connector must be validated before activation.",
     "https://kosis.kr/openapi/",
-    "MNG", "Mongolia", "Public PxWeb API", TRUE, "Monthly Ministry of Health reports",
+    "MNG", "Mongolia", "Public PxWeb API", TRUE, "Month of Ministry of Health report",
     "NSO table DT_NSO_2100_027V2: national total. Available from January 2016; values are monthly, not cumulative.",
     "https://data.1212.mn/pxweb/en/NSO/NSO__Education,%20health__Births,%20deaths/DT_NSO_2100_027V2.px/",
     "MYS", "Malaysia", "Annual API only verified", FALSE, "Annual registered deaths",
@@ -46,7 +46,7 @@ official_request <- function(url, body = NULL, path = NULL) {
   req <- httr2::request(url) |>
     httr2::req_user_agent("EM-dashboard/1.0 (official public mortality statistics)") |>
     httr2::req_timeout(45) |>
-    httr2::req_retry(max_tries = 3, max_seconds = 90)
+    httr2::req_retry(max_tries = 2, max_seconds = 75, retry_on_failure = TRUE)
   if (!is.null(body)) req <- httr2::req_body_json(req, body)
   httr2::req_perform(req, path = path)
 }
@@ -148,6 +148,7 @@ parse_px_monthly <- function(payload, metadata, iso3, url, year = NULL) {
 fetch_mongolia <- function(download_dir) {
   url <- "https://data.1212.mn/api/v1/en/NSO/Education,%20health/Births,%20deaths/DT_NSO_2100_027V2.px"
   metadata <- official_json(url)
+  stopifnot(length(metadata$variables) == 2L, grepl("death|mortality", metadata$title, ignore.case = TRUE))
   region <- Filter(function(v) v$text == "Region", metadata$variables)[[1]]
   month <- Filter(function(v) v$text == "Month", metadata$variables)[[1]]
   total <- unlist(region$values)[trimws(unlist(region$valueTexts)) == "Total"]
