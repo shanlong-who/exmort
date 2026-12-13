@@ -1,10 +1,7 @@
 name: Publish dashboard data
 
 on:
-  schedule:
-    - cron: '17 0 * * *'
-    # Recovery slots use a different minute and run only when a daily check is missing or incomplete.
-    - cron: '43 2,4,7,10,13 * * *'
+  workflow_call:
   workflow_dispatch:
     inputs:
       country:
@@ -47,6 +44,7 @@ jobs:
       - name: Check daily completion before running a recovery slot
         id: gate
         run: |
+          echo "Trigger $GITHUB_EVENT_NAME · $SCHEDULE_SLOT · $(date -u)" >> "$GITHUB_STEP_SUMMARY"
           git show origin/dashboard-data:snapshot.json > "$RUNNER_TEMP/previous.json"
           today=$(TZ=Asia/Manila date +%F)
           ran=$(jq -r '.daily_success // ""' "$RUNNER_TEMP/previous.json")
