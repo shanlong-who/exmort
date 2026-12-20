@@ -131,24 +131,51 @@ Follow a built-in country example from the first import to a results table, a pl
 </p>
 </div>
 </div>
-</section><section class="em-install" aria-labelledby="run-in-r"><div>
+</section><section class="em-install" aria-labelledby="run-in-r"><div class="em-install-intro">
 <h2 id="run-in-r">
 Run exmort in RStudio
 </h2>
 <p>
-Install the 0.2.0 GitHub release once. Then launch the calculator from the RStudio console whenever you need it.
+Choose one installation method. Start with CRAN unless you need a newer feature.
 </p>
+</div>
+<div class="em-code">
+<h3>
+CRAN (recommended)
+</h3>
+<p>
+Install the stable release for routine analysis.
+</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"exmort"</span><span class="op">)</span></span></code></pre></div>
 <div class="em-links">
 <a href="https://cran.r-project.org/package=exmort" class="external-link">CRAN package</a><a href="reference/run_app.html">Function reference</a>
 </div>
 </div>
 <div class="em-code">
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"shanlong-who/exmort@v0.2.0"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/shanlong-who/exmort" class="external-link">exmort</a></span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/run_app.html">run_app</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<h3>
+Latest version from GitHub
+</h3>
+<p>
+If your version lacks rolling validation or custom age groups, install from the main branch.
+</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"remotes"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span></span>
+<span>  <span class="st">"shanlong-who/exmort@main"</span>, upgrade <span class="op">=</span> <span class="st">"never"</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="em-code em-launch">
+<h3>
+Launch exmort locally
+</h3>
+<p>
+After installing either version, restart R and run this command in the console.
+</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">exmort</span><span class="fu">::</span><span class="fu"><a href="reference/run_app.html">run_app</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
 </section><section class="em-cause" aria-labelledby="public-data"><div>
 <p class="em-kicker">

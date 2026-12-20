@@ -60,19 +60,44 @@ table, a plot and a downloadable report.
 
 ## Run exmort in RStudio
 
-Install the 0.2.0 GitHub release once. Then launch the calculator from
-the RStudio console whenever you need it.
+Choose one installation method. Start with CRAN unless you need a newer
+feature.
+
+### CRAN (recommended)
+
+Install the stable release for routine analysis.
+
+``` r
+
+install.packages("exmort")
+```
 
 [CRAN package](https://cran.r-project.org/package=exmort)[Function
 reference](https://shanlong-who.github.io/exmort/reference/run_app.md)
 
+### Latest version from GitHub
+
+If your version lacks rolling validation or custom age groups, install
+from the main branch.
+
 ``` r
 
-install.packages("remotes")
-remotes::install_github("shanlong-who/exmort@v0.2.0")
+if (!requireNamespace("remotes", quietly = TRUE)) {
+  install.packages("remotes")
+}
+remotes::install_github(
+  "shanlong-who/exmort@main", upgrade = "never"
+)
+```
 
-library(exmort)
-run_app()
+### Launch exmort locally
+
+After installing either version, restart R and run this command in the
+console.
+
+``` r
+
+exmort::run_app()
 ```
 
 New in exmort 0.2.0

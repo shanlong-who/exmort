@@ -20,27 +20,33 @@ preparing your own data.
 
 ## Install and launch
 
-Install the released package from CRAN:
+Choose one installation method. For routine analysis, install the stable
+release from CRAN.
 
 ``` r
 
 install.packages("exmort")
 ```
 
-Or install the development version from GitHub:
+If your installed release lacks a feature you need, use the latest
+version from the GitHub main branch.
 
 ``` r
 
-install.packages("remotes")
-remotes::install_github("shanlong-who/exmort")
+if (!requireNamespace("remotes", quietly = TRUE)) {
+  install.packages("remotes")
+}
+remotes::install_github(
+  "shanlong-who/exmort@main", upgrade = "never"
+)
 ```
 
-Run this in the RStudio console:
+After either installation, restart R and run this in the RStudio
+console.
 
 ``` r
 
-library(exmort)
-run_app()
+exmort::run_app()
 ```
 
 The app opens in your browser. R does the calculations on your computer.
