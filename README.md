@@ -45,26 +45,29 @@ The Philippine series counts **registered deaths by month of occurrence**. This 
 
 Report the baseline, event dates and uncertainty with each estimate. The difference alone cannot attribute deaths to a specific cause.
 
-## Choose a version
+## Install and launch
 
-| Distribution | Features used here |
-| --- | --- |
-| [CRAN 0.1.2](https://cran.r-project.org/package=exmort) | Start the app, fit all-cause models or select a single cause. |
-| 0.2.0 | Adds national data helpers and age aggregation. |
-| [GitHub 0.3.0](https://github.com/shanlong-who/exmort/releases/tag/v0.3.0) | Adds independent pre-event windows and rolling validation. Use this version for the walkthrough. |
-
-For the walkthrough, install the tagged version.
+Choose one installation method. For routine analysis, start with the [stable release on CRAN](https://cran.r-project.org/package=exmort).
 
 ```r
-# install.packages("remotes")
-remotes::install_github("shanlong-who/exmort@v0.3.0", upgrade = "never")
+install.packages("exmort")
 ```
 
-For the CRAN version, use `install.packages("exmort")` instead. Start a fresh R session after installation.
+For the latest development version, install from the GitHub main branch. Use this option if your installed release lacks the pre-event windows or rolling validation used in the walkthrough.
 
 ```r
-library(exmort)
-run_app()
+if (!requireNamespace("remotes", quietly = TRUE)) {
+  install.packages("remotes")
+}
+remotes::install_github(
+  "shanlong-who/exmort@main", upgrade = "never"
+)
+```
+
+After either installation, restart R and open the calculator.
+
+```r
+exmort::run_app()
 ```
 
 The local R app processes workbooks on your computer. Use the language menu for English or Simplified Chinese. Reports are in English. The local app exports HTML and Word directly. Direct PDF generation requires Pandoc and XeLaTeX. You can also print the HTML report to PDF. Use RStudio’s Stop button to end the session.

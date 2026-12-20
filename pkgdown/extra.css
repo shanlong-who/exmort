@@ -80,7 +80,12 @@ html:lang(zh) .em-home h1 em { display: inline-block; max-width: 100%; font-fami
 .em-install { padding: clamp(1.25rem, 3vw, 2.5rem); border-radius: .45rem; background: var(--em-tint); }
 .em-links, .em-footlinks { gap: .65rem 1.3rem; }
 .em-links { margin-top: .8rem; }
+.em-install { align-items: start; row-gap: 1.5rem; }
+.em-install-intro, .em-launch { grid-column: 1 / -1; }
+.em-launch { border-top: 1px solid var(--em-rule); padding-top: 1.25rem; }
 .em-code { min-width: 0; }
+.em-code p { margin-bottom: .8rem; }
+.em-code pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .em-code :is(pre,div.sourceCode) { margin: 0; }
 .em-cause { align-items: start; }
 .em-cause .em-kicker { margin-bottom: .55rem; }
