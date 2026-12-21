@@ -1,5 +1,12 @@
 # Changelog
 
+## exmort 0.3.1
+
+CRAN release: 2026-12-20
+
+- Extend the bundled monthly mortality series for Mongolia through
+  November 2026 and update its source catalogue entry.
+
 ## exmort 0.3.0
 
 - Set an independent pre-event training window, optionally omit an
