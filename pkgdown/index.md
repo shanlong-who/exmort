@@ -36,17 +36,38 @@
 </section>
 
 <section class="em-install" aria-labelledby="run-in-r">
-<div><h2 id="run-in-r">Run exmort in RStudio</h2>
-<p>Install the 0.2.0 GitHub release once. Then launch the calculator from the RStudio console whenever you need it.</p>
-<div class="em-links"><a href="https://cran.r-project.org/package=exmort">CRAN package</a><a href="reference/run_app.html">Function reference</a></div></div>
+<div class="em-install-intro"><h2 id="run-in-r">Run exmort in RStudio</h2>
+<p>Choose one installation method. Start with CRAN unless you need a newer feature.</p></div>
 <div class="em-code">
+<h3>CRAN (recommended)</h3>
+<p>Install the stable release for routine analysis.</p>
 
 ```r
-install.packages("remotes")
-remotes::install_github("shanlong-who/exmort@v0.2.0")
+install.packages("exmort")
+```
 
-library(exmort)
-run_app()
+<div class="em-links"><a href="https://cran.r-project.org/package=exmort">CRAN package</a><a href="reference/run_app.html">Function reference</a></div>
+</div>
+<div class="em-code">
+<h3>Latest version from GitHub</h3>
+<p>If your version lacks rolling validation or custom age groups, install from the main branch.</p>
+
+```r
+if (!requireNamespace("remotes", quietly = TRUE)) {
+  install.packages("remotes")
+}
+remotes::install_github(
+  "shanlong-who/exmort@main", upgrade = "never"
+)
+```
+
+</div>
+<div class="em-code em-launch">
+<h3>Launch exmort locally</h3>
+<p>After installing either version, restart R and run this command in the console.</p>
+
+```r
+exmort::run_app()
 ```
 
 </div>
