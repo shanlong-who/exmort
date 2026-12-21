@@ -1,7 +1,7 @@
 major_updates_module_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tags$details(id = ns("history"), class = "em-card",
-    shiny::tags$summary(em_label("Major updates"), " · exmort 0.3.0"),
+    shiny::tags$summary(em_label("Major updates"), " · exmort 0.3.1"),
     shiny::tags$dl(
       shiny::tags$dt("0.3.0 · ", em_label("Baseline settings and model validation")),
       shiny::tags$dd(em_label("Set pre-event windows, check data readiness, test forecasts on past years and compare alternative baselines. Updated uncertainty intervals and ISO week 53 support.")),

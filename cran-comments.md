@@ -1,5 +1,3 @@
-This is an update of exmort from 0.1.1 to 0.1.2.
+This updates exmort from 0.1.2 to 0.3.1. It adds pre-event baseline selection, rolling validation, age aggregation and functions for fitting and summarising mortality models. It corrects week 53 handling and prediction intervals. The existing run_app() entry point is retained. The bundled Mongolia series now runs through November 2026.
 
-The bundled Shiny app adds monthly cause-specific mortality analysis, two example workbooks, a workbook template, and an English and Simplified Chinese interface. The exported launch function, maintainer and licence are unchanged.
-
-The release workflow builds the source tarball with R release and checks the same archive with R release and R-devel using R CMD check --as-cran. The tests exercise the Shiny modules and generate a report from bundled data. The larger audit of 128 cause categories and the held-out year comparisons run separately from CRAN checks.
+I checked the submitted source archive with R CMD check --as-cran on Windows 11 using R 4.6.2. R-devel was unavailable on the build machine. The check included incoming checks, tests, vignette rebuilds, and the PDF and HTML manuals. There were no errors, warnings or notes.
